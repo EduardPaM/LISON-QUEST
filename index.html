@@ -43,8 +43,6 @@ header{position:sticky;top:0;z-index:5;background:var(--shell);color:var(--ink);
   padding:calc(10px + env(safe-area-inset-top)) 16px 12px;border-bottom:var(--px) solid var(--edge);
   box-shadow:inset 0 -6px 0 var(--shell2)}
 header .top{display:flex;align-items:center;gap:12px}
-.lens{width:38px;height:38px;flex:none;background:radial-gradient(circle at 35% 35%,#bff3ff 0 18%,var(--accent) 19% 55%,#0a6c8f 56%);
-  box-shadow:0 -3px 0 0 var(--edge),0 3px 0 0 var(--edge),-3px 0 0 0 var(--edge),3px 0 0 0 var(--edge),inset 0 0 0 3px #e8f8ff;border-radius:0;animation:glow 2.4s steps(6) infinite}
 @keyframes glow{50%{filter:brightness(1.35)}}
 .leds{display:flex;gap:6px}
 .led{width:10px;height:10px;background:#552;box-shadow:0 0 0 2px var(--edge)}
@@ -246,13 +244,81 @@ input[type=checkbox]:disabled{opacity:.6}
 .modal-sec.bad{background:var(--bad-soft)} .modal-sec.bad h4{color:var(--bad)}
 .modal-sec.ok{background:var(--ok-soft)} .modal-sec.ok h4{color:var(--ok)}
 .list-item .del{min-height:40px;padding:10px 11px;font-size:9px}
+/* ---------- mascota: empaque pixel animado ---------- */
+.mascot{width:48px;height:53px;flex:none;position:relative}
+.mascot.big{width:104px;height:114px;margin:0 auto 18px}
+.mascot svg{width:100%;height:100%;display:block;overflow:visible}
+.mascot g,.mascot rect{transform-box:fill-box}
+.mascot .c-box{transform-origin:50% 100%}
+.mascot .c-fx{opacity:0}
+/* reposo: respira y brilla la cinta */
+.m-idle .c-box{animation:mBob 1.4s steps(2) infinite}
+.m-idle .c-glint{animation:mGlint 2.8s steps(1) infinite}
+@keyframes mBob{50%{transform:translateY(-1px)}}
+@keyframes mGlint{0%,80%{opacity:0}85%,95%{opacity:1}}
+/* escaneando: rayo que recorre la caja */
+.m-scan .c-beam{opacity:1;animation:mBeam .9s steps(12) infinite}
+.m-scan .c-box{animation:mBob .45s steps(2) infinite}
+@keyframes mBeam{0%{transform:translateY(0)}50%{transform:translateY(13px)}100%{transform:translateY(0)}}
+/* encontrado completo: salta, abre la tapa y destellos */
+.m-ok .c-box{animation:mJump .5s steps(3) 3}
+.m-ok .c-lid{animation:mLid .5s steps(2) 3}
+.m-ok .c-spark{animation:mTw .25s steps(2) infinite}
+@keyframes mJump{50%{transform:translateY(-4px)}}
+@keyframes mLid{50%{transform:translateY(-2px)}}
+@keyframes mTw{0%{opacity:1}50%{opacity:.2}}
+/* faltan datos: se tambalea con signo de pregunta */
+.m-warn .c-box{animation:mTilt .6s steps(2) infinite}
+.m-warn .c-q{opacity:1;animation:mBob .6s steps(2) infinite}
+@keyframes mTilt{0%{transform:rotate(-6deg)}50%{transform:rotate(6deg)}100%{transform:rotate(-6deg)}}
+/* no existe: tiembla con una X roja */
+.m-bad .c-box{animation:mShake .18s steps(2) 6;filter:saturate(.6)}
+.m-bad .c-x{opacity:1;animation:mTw .3s steps(2) infinite}
+@keyframes mShake{0%{transform:translateX(-1px)}50%{transform:translateX(1px)}100%{transform:translateX(-1px)}}
+/* guardado: la tapa se abre y sale una estrella */
+.m-save .c-lid{animation:mOpen 1.2s steps(4) 1 both}
+.m-save .c-star{animation:mStar 1.2s steps(6) 1 both}
+.m-save .c-box{animation:mJump .4s steps(2) 2}
+@keyframes mOpen{0%{transform:none}30%,70%{transform:translateY(-4px) rotate(-12deg)}100%{transform:none}}
+@keyframes mStar{0%{opacity:0;transform:translateY(6px)}30%{opacity:1}100%{opacity:0;transform:translateY(-4px)}}
+/* foto: flash */
+.m-photo .c-flash{animation:mFlash .5s steps(2) 1}
+.m-photo .c-box{animation:mSquash .3s steps(2) 1}
+@keyframes mFlash{0%{opacity:.9}100%{opacity:0}}
+/* borrado: se aplasta y levanta polvo */
+.m-del .c-box{animation:mFlat 1s steps(4) 1 both}
+.m-del .c-dust{animation:mTw .2s steps(2) 5}
+@keyframes mFlat{0%{transform:none}40%{transform:scaleY(.55) scaleX(1.15)}100%{transform:none}}
+@keyframes mSquash{50%{transform:scaleY(.85) scaleX(1.08)}}
+/* error: signo de admiración y sacudida */
+.m-err .c-box{animation:mShake .14s steps(2) 6}
+.m-err .c-ex{opacity:1;animation:mTw .2s steps(2) infinite}
 @media (prefers-reduced-motion: reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
 <header>
   <div class="top">
-    <div class="lens" aria-hidden="true"></div>
+    <div class="mascot m-idle" aria-hidden="true"><svg viewBox="-2 -5 20 22" shape-rendering="crispEdges">
+  <g class="c-fx c-spark"><rect x="-1" y="0" width="1" height="3" fill="#ffcc33"/><rect x="-2" y="1" width="3" height="1" fill="#ffcc33"/><rect x="16" y="-3" width="1" height="3" fill="#ffcc33"/><rect x="15" y="-2" width="3" height="1" fill="#ffcc33"/><rect x="15" y="9" width="1" height="1" fill="#fff"/><rect x="0" y="10" width="1" height="1" fill="#fff"/></g>
+  <g class="c-fx c-q"><rect x="7" y="-5" width="3" height="1" fill="#ffcc33"/><rect x="10" y="-4" width="1" height="1" fill="#ffcc33"/><rect x="9" y="-3" width="1" height="1" fill="#ffcc33"/><rect x="8" y="-2" width="1" height="1" fill="#ffcc33"/><rect x="8" y="0" width="1" height="1" fill="#ffcc33"/></g>
+  <g class="c-fx c-ex"><rect x="8" y="-5" width="1" height="3" fill="#ff5d5d"/><rect x="8" y="-1" width="1" height="1" fill="#ff5d5d"/></g>
+  <g class="c-fx c-x"><rect x="6" y="-5" width="1" height="1" fill="#ff5d5d"/><rect x="10" y="-5" width="1" height="1" fill="#ff5d5d"/><rect x="7" y="-4" width="1" height="1" fill="#ff5d5d"/><rect x="9" y="-4" width="1" height="1" fill="#ff5d5d"/><rect x="8" y="-3" width="1" height="1" fill="#ff5d5d"/><rect x="7" y="-2" width="1" height="1" fill="#ff5d5d"/><rect x="9" y="-2" width="1" height="1" fill="#ff5d5d"/><rect x="6" y="-1" width="1" height="1" fill="#ff5d5d"/><rect x="10" y="-1" width="1" height="1" fill="#ff5d5d"/></g>
+  <g class="c-fx c-star"><rect x="8" y="-4" width="1" height="1" fill="#ffcc33"/><rect x="7" y="-3" width="3" height="1" fill="#ffcc33"/><rect x="6" y="-2" width="5" height="1" fill="#ffcc33"/><rect x="7" y="-1" width="3" height="1" fill="#ffcc33"/></g>
+  <g class="c-box">
+    <rect x="0" y="5" width="16" height="11" fill="#05070c"/>
+    <rect x="1" y="6" width="14" height="9" fill="#c8843a"/>
+    <rect x="1" y="13" width="14" height="2" fill="#8a5320"/>
+    <rect x="1" y="6" width="1" height="7" fill="#e0a05a"/>
+    <rect x="7" y="6" width="2" height="9" fill="#ffcc33"/>
+    <rect x="2" y="8" width="4" height="4" fill="#e9f1ff"/><rect x="2" y="9" width="3" height="1" fill="#3a4660"/><rect x="2" y="11" width="2" height="1" fill="#3a4660"/>
+    <rect x="11" y="8" width="3" height="1" fill="#f3c48a"/>
+    <g class="c-lid"><rect x="-1" y="2" width="18" height="4" fill="#05070c"/><rect x="0" y="3" width="16" height="2" fill="#e8a85a"/><rect x="0" y="3" width="16" height="1" fill="#f3c48a"/><rect x="7" y="3" width="2" height="2" fill="#ffcc33"/><rect x="7" y="3" width="1" height="1" class="c-glint" fill="#fff"/></g>
+  </g>
+  <rect class="c-fx c-beam" x="-2" y="2" width="20" height="1" fill="#4fd1ff"/>
+  <rect class="c-fx c-flash" x="-2" y="-5" width="20" height="22" fill="#ffffff"/>
+  <g class="c-fx c-dust"><rect x="-2" y="15" width="2" height="1" fill="#8fa3c7"/><rect x="16" y="15" width="2" height="1" fill="#8fa3c7"/><rect x="-1" y="13" width="1" height="1" fill="#8fa3c7"/><rect x="16" y="13" width="1" height="1" fill="#8fa3c7"/></g>
+</svg></div>
     <div class="leds" aria-hidden="true"><span class="led r" id="ledR"></span><span class="led y" id="ledY"></span><span class="led g" id="ledG"></span></div>
     <button class="mute" id="btnMute" type="button" aria-label="Activar o silenciar sonido">SND ON</button>
   </div>
@@ -364,21 +430,26 @@ input[type=checkbox]:disabled{opacity:.6}
   <div class="stars" aria-hidden="true"></div>
   <main>
     <div class="ts-logo">
-      <div class="ts-crate" aria-hidden="true">
-        <svg viewBox="0 0 16 14" shape-rendering="crispEdges">
-          <rect x="1" y="0" width="14" height="1" fill="#05070c"/>
-          <rect x="0" y="1" width="16" height="13" fill="#05070c"/>
-          <rect x="1" y="1" width="14" height="3" fill="#e8a85a"/>
-          <rect x="1" y="4" width="14" height="1" fill="#05070c"/>
-          <rect x="1" y="5" width="14" height="8" fill="#c8843a"/>
-          <rect x="1" y="11" width="14" height="2" fill="#8a5320"/>
-          <rect x="7" y="1" width="2" height="12" fill="#ffcc33"/>
-          <rect x="2" y="6" width="4" height="3" fill="#e9f1ff"/>
-          <rect x="3" y="7" width="1" height="1" fill="#05070c"/><rect x="5" y="7" width="1" height="1" fill="#05070c"/>
-          <rect x="11" y="6" width="3" height="1" fill="#f3c48a"/>
-        </svg>
-        <span class="ts-beam"></span>
-      </div>
+      <div class="mascot big m-scan" data-home="scan" aria-hidden="true"><svg viewBox="-2 -5 20 22" shape-rendering="crispEdges">
+  <g class="c-fx c-spark"><rect x="-1" y="0" width="1" height="3" fill="#ffcc33"/><rect x="-2" y="1" width="3" height="1" fill="#ffcc33"/><rect x="16" y="-3" width="1" height="3" fill="#ffcc33"/><rect x="15" y="-2" width="3" height="1" fill="#ffcc33"/><rect x="15" y="9" width="1" height="1" fill="#fff"/><rect x="0" y="10" width="1" height="1" fill="#fff"/></g>
+  <g class="c-fx c-q"><rect x="7" y="-5" width="3" height="1" fill="#ffcc33"/><rect x="10" y="-4" width="1" height="1" fill="#ffcc33"/><rect x="9" y="-3" width="1" height="1" fill="#ffcc33"/><rect x="8" y="-2" width="1" height="1" fill="#ffcc33"/><rect x="8" y="0" width="1" height="1" fill="#ffcc33"/></g>
+  <g class="c-fx c-ex"><rect x="8" y="-5" width="1" height="3" fill="#ff5d5d"/><rect x="8" y="-1" width="1" height="1" fill="#ff5d5d"/></g>
+  <g class="c-fx c-x"><rect x="6" y="-5" width="1" height="1" fill="#ff5d5d"/><rect x="10" y="-5" width="1" height="1" fill="#ff5d5d"/><rect x="7" y="-4" width="1" height="1" fill="#ff5d5d"/><rect x="9" y="-4" width="1" height="1" fill="#ff5d5d"/><rect x="8" y="-3" width="1" height="1" fill="#ff5d5d"/><rect x="7" y="-2" width="1" height="1" fill="#ff5d5d"/><rect x="9" y="-2" width="1" height="1" fill="#ff5d5d"/><rect x="6" y="-1" width="1" height="1" fill="#ff5d5d"/><rect x="10" y="-1" width="1" height="1" fill="#ff5d5d"/></g>
+  <g class="c-fx c-star"><rect x="8" y="-4" width="1" height="1" fill="#ffcc33"/><rect x="7" y="-3" width="3" height="1" fill="#ffcc33"/><rect x="6" y="-2" width="5" height="1" fill="#ffcc33"/><rect x="7" y="-1" width="3" height="1" fill="#ffcc33"/></g>
+  <g class="c-box">
+    <rect x="0" y="5" width="16" height="11" fill="#05070c"/>
+    <rect x="1" y="6" width="14" height="9" fill="#c8843a"/>
+    <rect x="1" y="13" width="14" height="2" fill="#8a5320"/>
+    <rect x="1" y="6" width="1" height="7" fill="#e0a05a"/>
+    <rect x="7" y="6" width="2" height="9" fill="#ffcc33"/>
+    <rect x="2" y="8" width="4" height="4" fill="#e9f1ff"/><rect x="2" y="9" width="3" height="1" fill="#3a4660"/><rect x="2" y="11" width="2" height="1" fill="#3a4660"/>
+    <rect x="11" y="8" width="3" height="1" fill="#f3c48a"/>
+    <g class="c-lid"><rect x="-1" y="2" width="18" height="4" fill="#05070c"/><rect x="0" y="3" width="16" height="2" fill="#e8a85a"/><rect x="0" y="3" width="16" height="1" fill="#f3c48a"/><rect x="7" y="3" width="2" height="2" fill="#ffcc33"/><rect x="7" y="3" width="1" height="1" class="c-glint" fill="#fff"/></g>
+  </g>
+  <rect class="c-fx c-beam" x="-2" y="2" width="20" height="1" fill="#4fd1ff"/>
+  <rect class="c-fx c-flash" x="-2" y="-5" width="20" height="22" fill="#ffffff"/>
+  <g class="c-fx c-dust"><rect x="-2" y="15" width="2" height="1" fill="#8fa3c7"/><rect x="16" y="15" width="2" height="1" fill="#8fa3c7"/><rect x="-1" y="13" width="1" height="1" fill="#8fa3c7"/><rect x="16" y="13" width="1" height="1" fill="#8fa3c7"/></g>
+</svg></div>
       <h1 class="ts-title"><span>LISON</span><span>QUEST</span></h1>
       <div class="ts-ribbon">★ LA CACERIA DE EMPAQUES ★</div>
       <p class="ts-mission">Escanea · Mide · Fotografía · Registra<br>¡Completa el catálogo de empaques del equipo!</p>
@@ -512,6 +583,12 @@ function lsGet(k){ try{ return localStorage.getItem(k); }catch(e){ return null; 
 function lsSet(k,v){ try{ v==null ? localStorage.removeItem(k) : localStorage.setItem(k,v); }catch(e){} }
 
 /* ================= Sonidos chiptune (generados, sin archivos) ================= */
+let mascotT = null;
+function mascot(state, ms = 1700){
+  document.querySelectorAll(".mascot").forEach(m => { m.classList.remove("m-idle","m-scan","m-ok","m-warn","m-bad","m-save","m-photo","m-del","m-err"); void m.offsetWidth; m.classList.add("m-" + state); });
+  clearTimeout(mascotT);
+  if (state !== "idle" && ms) mascotT = setTimeout(() => document.querySelectorAll(".mascot").forEach(m => { m.className = m.className.replace(/\bm-\w+/g, "").trim() + " m-" + (m.dataset.home || "idle"); }), ms);
+}
 const SFX = (() => {
   let ctx = null; let muted = lsGet("mute") === "1";
   const ac = () => { try{ if (!ctx) ctx = new (window.AudioContext||window.webkitAudioContext)(); if (ctx.state === "suspended") ctx.resume(); }catch(e){ ctx = null; } return ctx; };
@@ -529,14 +606,14 @@ const SFX = (() => {
     toggle(){ muted = !muted; lsSet("mute", muted ? "1" : "0"); if (!muted) this.tab(); return muted; },
     blip(){ seq([[N.A5, .035]], "square", .035); },
     tab(){ seq([[N.E5, .03], [N.A5, .045]], "square", .04); },
-    scan(){ seq([[600, .09, 900], [0, .03], [600, .09, 900], [0, .03], [600, .1, 1250]], "square", .03); },
-    found(){ seq([[N.C5, .07], [N.E5, .07], [N.G5, .07], [N.C6, .08], [N.G5, .05], [N.C6, .2]], "square", .055); },
-    partial(){ seq([[N.G5, .07], [0, .03], [N.G5, .07], [N.E5, .15]], "square", .05); },
-    notfound(){ seq([[N.G4, .12, N.E4], [0, .03], [N.E4, .24, N.A3]], "sawtooth", .04); },
-    save(){ seq([[N.G4, .06], [N.C5, .06], [N.E5, .06], [N.G5, .06], [N.C6, .06], [N.E6, .06], [N.G6, .22]], "square", .045); },
-    shutter(){ noise(.07, .12); seq([[0, .05], [1800, .03]], "square", .03); },
-    error(){ seq([[180, .1], [0, .04], [140, .2]], "square", .06); },
-    del(){ seq([[N.E5, .07, N.C4], [0, .02], [N.C4, .12, 100]], "square", .045); },
+    scan(){ mascot("scan", 0); seq([[600, .09, 900], [0, .03], [600, .09, 900], [0, .03], [600, .1, 1250]], "square", .03); },
+    found(){ mascot("ok", 1800); seq([[N.C5, .07], [N.E5, .07], [N.G5, .07], [N.C6, .08], [N.G5, .05], [N.C6, .2]], "square", .055); },
+    partial(){ mascot("warn", 2200); seq([[N.G5, .07], [0, .03], [N.G5, .07], [N.E5, .15]], "square", .05); },
+    notfound(){ mascot("bad", 1800); seq([[N.G4, .12, N.E4], [0, .03], [N.E4, .24, N.A3]], "sawtooth", .04); },
+    save(){ mascot("save", 1500); seq([[N.G4, .06], [N.C5, .06], [N.E5, .06], [N.G5, .06], [N.C6, .06], [N.E6, .06], [N.G6, .22]], "square", .045); },
+    shutter(){ mascot("photo", 700); noise(.07, .12); seq([[0, .05], [1800, .03]], "square", .03); },
+    error(){ mascot("err", 1400); seq([[180, .1], [0, .04], [140, .2]], "square", .06); },
+    del(){ mascot("del", 1200); seq([[N.E5, .07, N.C4], [0, .02], [N.C4, .12, 100]], "square", .045); },
   };
 })();
 function leds(kind){
@@ -721,7 +798,11 @@ function askBaseFile(){
     $("#gbFile").onchange = e => { const f = e.target.files[0]; if (!f) return; g.classList.add("hidden"); res(f); };
   });
 }
-function missingOf(vals, k){ const m = CHECK_COLS.filter(c => isMissing(vals[c])); if (k !== undefined && !photosOf(k).length) m.push("FOTOS"); return m; }
+// Los LISON que ya tenían medidas externas e internas en el Excel ya cuentan con fotos (las tiene el equipo)
+const MEAS = ["C","D","E","H","I","J"];
+function prevPhotos(k){ const b = BASE && BASE.rows.get(k); return !!(b && MEAS.every(c => !isMissing(b.vals[c]))); }
+const hasPhotos = k => photosOf(k).length > 0 || prevPhotos(k);
+function missingOf(vals, k){ const m = CHECK_COLS.filter(c => isMissing(vals[c])); if (k !== undefined && !hasPhotos(k)) m.push("FOTOS"); return m; }
 const labelOf = c => c === "FOTOS" ? "Fotos" : FIELD_BY_COL[c].label;
 
 /* ================= Pestañas ================= */
@@ -763,6 +844,8 @@ function screenHTML(k, vals, o){
     : `${meterHTML(filled(vals, k))}<div class="scr-grid">
         <div><b>TIPO</b>${show(vals.P)}</div><div><b>MATERIAL</b>${show(vals.Q)}</div>
         <div class="w"><b>MEDIDA EXTERNA (L×A×H)</b>${dims}</div>
+        <div class="w"><b>MEDIDA INTERNA (L×A×H)</b>${[vals.H, vals.I, vals.J].every(x => !isMissing(x)) ? `${esc(vals.H)} × ${esc(vals.I)} × ${esc(vals.J)} cm` : "???"}</div>
+        <div class="w"><b>FOTOS</b>${photosOf(k).length ? `${photosOf(k).length} en la app${prevPhotos(k) ? " + previas" : ""}` : (prevPhotos(k) ? "PREVIAS ✓ (ya registradas)" : "???")}</div>
         <div><b>PROVEEDOR</b>${show(vals.S, 1)}</div><div><b>PROYECTO</b>${show(vals.T, 1)}</div></div>`;
   return `<div class="screen ${o.cls} pop"><div class="scanbar"></div>
     <div class="scr-head"><div><div class="scr-no">Nº LISON</div><div class="scr-id">${esc(k)}</div></div><span class="scr-tag">${esc(o.tag)}</span></div>
@@ -789,7 +872,7 @@ async function doSearch(raw, silent){
     const tag = String(base.vals.U ?? "-");
     if (!miss.length){
       kind = "ok";
-      html = screenHTML(k, merged, {cls:"ok", tag, msg:"✓ INFORMACION COMPLETA", sub: missBase.length ? "Completado con datos capturados en la app." : "Medidas, tipo y material en el Excel, y con fotos."});
+      html = screenHTML(k, merged, {cls:"ok", tag, msg:"✓ INFORMACION COMPLETA", sub: missBase.length ? "Completado con datos capturados en la app." : "Medidas, tipo y material en el Excel, y fotos previas."});
     } else if (sinInfo){
       kind = "warn";
       html = screenHTML(k, merged, {cls:"warn", tag, msg:"! SIN INFORMACION", sub:"Está en la lista, pero aún no tiene datos."});
@@ -928,7 +1011,7 @@ $("#btnSave").onclick = async () => {
     $(`#recForm [data-f="${errs[0].c}"]`).scrollIntoView({behavior:"smooth",block:"center"});
     SFX.error(); buzz(120); toast("Revisa: " + errs.map(f=>f.label).join(", "), 4000); return;
   }
-  if (!photosOf(formKey).length){
+  if (!hasPhotos(formKey)){
     $("#formThumbs").closest(".card").scrollIntoView({behavior:"smooth", block:"center"});
     $("#formThumbs").closest(".card").classList.add("shake"); setTimeout(()=>$("#formThumbs").closest(".card").classList.remove("shake"), 500);
     SFX.error(); buzz(120); toast("Toma al menos una foto del empaque", 4000); return;
@@ -1029,7 +1112,7 @@ async function signedUrls(paths){
 }
 async function renderThumbs(){
   const k = formKey; const ps = photosOf(k).slice(); const box = $("#formThumbs");
-  if (!ps.length){ box.innerHTML = '<p class="muted" style="grid-column:1/-1;margin:4px 0 0">Sin fotos todavía. Puedes tomar varias.</p>'; return; }
+  if (!ps.length){ box.innerHTML = prevPhotos(k) ? '<p class="muted" style="grid-column:1/-1;margin:4px 0 0">✓ Este LISON ya tiene fotos previas del equipo. Agregar más es opcional.</p>' : '<p class="muted" style="grid-column:1/-1;margin:4px 0 0">Sin fotos todavía (obligatorio al menos 1). Puedes tomar varias.</p>'; return; }
   let urls = []; try{ urls = await signedUrls(ps.map(p=>p.ruta)); }catch(e){ console.warn(e); }
   if (k !== formKey) return;
   box.innerHTML = "";
