@@ -141,6 +141,8 @@ h3::before{content:"▶ "}
 .field label > span:first-child{overflow:hidden;text-overflow:ellipsis;min-width:0}
 .field label > :not(:first-child){flex:none}
 .req{color:var(--bad)}
+.chips.pend{margin-top:8px}
+.chips.pend .opt{font:8px var(--font-px);padding:7px 8px}
 .na{font:8px var(--font-px);padding:6px 5px;min-height:0;background:var(--shell2);color:var(--accent);box-shadow:0 0 0 2px var(--edge)}
 .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
 .grid2{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
@@ -461,32 +463,34 @@ const FIELDS = [
   {c:"C", label:"Largo EXTERNO", s:"Largo", unit:"cm", num:true, req:true, grp:"ext"},
   {c:"D", label:"Ancho EXTERNO", s:"Ancho", unit:"cm", num:true, req:true, grp:"ext"},
   {c:"E", label:"Alto EXTERNO", s:"Alto", unit:"cm", num:true, req:true, grp:"ext"},
-  {c:"F", label:"Alto COLAPSADO", s:"Alto (cm)", unit:"cm", num:true, grp:"ext2"},
-  {c:"G", label:"Estiba", s:"Estiba", grp:"ext2", ph:"Ej. 1+3"},
-  {c:"H", label:"Largo INTERNO", s:"Largo", unit:"cm", num:true, grp:"int"},
-  {c:"I", label:"Ancho INTERNO", s:"Ancho", unit:"cm", num:true, grp:"int"},
-  {c:"J", label:"Alto interno", s:"Alto", unit:"cm", num:true, grp:"int"},
-  {c:"K", label:"Inmersión EXTERNA", s:"Externa", unit:"cm", num:true, grp:"inm"},
-  {c:"L", label:"Inmersión INTERNA", s:"Interna", unit:"cm", num:true, grp:"inm"},
-  {c:"M", label:"Tara", s:"Tara", unit:"kg", num:true, grp:"peso"},
-  {c:"N", label:"Carga útil", s:"Carga útil", unit:"kg", num:true, grp:"peso"},
-  {c:"O", label:"Descripción", grp:"clas"},
+  {c:"F", label:"Alto COLAPSADO", s:"Alto (cm)", unit:"cm", num:true, grp:"ext2", pend:true},
+  {c:"G", label:"Estiba", s:"Estiba", grp:"ext2", ph:"Ej. 1+3", pend:true},
+  {c:"H", label:"Largo INTERNO", s:"Largo", unit:"cm", num:true, req:true, grp:"int"},
+  {c:"I", label:"Ancho INTERNO", s:"Ancho", unit:"cm", num:true, req:true, grp:"int"},
+  {c:"J", label:"Alto interno", s:"Alto", unit:"cm", num:true, req:true, grp:"int"},
+  {c:"K", label:"Inmersión EXTERNA", s:"Externa", unit:"cm", num:true, grp:"inm", pend:true},
+  {c:"L", label:"Inmersión INTERNA", s:"Interna", unit:"cm", num:true, grp:"inm", pend:true},
+  {c:"M", label:"Tara", s:"Tara", unit:"kg", num:true, grp:"peso", pend:true},
+  {c:"N", label:"Carga útil", s:"Carga útil", unit:"kg", num:true, grp:"peso", pend:true},
+  {c:"O", label:"Descripción", grp:"clas", pend:true},
   {c:"P", label:"Tipo", req:true, grp:"clas", opts:true},
   {c:"Q", label:"Material", req:true, grp:"clas", opts:true},
-  {c:"R", label:"Especial / Estandar", grp:"clas", opts:true},
-  {c:"S", label:"Proveedor del dispositivo", s:"Proveedor", grp:"clas", list:true},
-  {c:"T", label:"Proyecto", grp:"clas", list:true},
+  {c:"R", label:"Especial / Estandar", grp:"clas", opts:true, pend:true},
+  {c:"S", label:"Proveedor del dispositivo", s:"Proveedor", grp:"clas", list:true, pend:true},
+  {c:"T", label:"Proyecto", grp:"clas", list:true, pend:true},
   {c:"V", label:"Código SAP", s:"Código SAP", grp:"otros", optional:true},
   {c:"Y", label:"Comentarios importantes", s:"Comentarios", grp:"otros", optional:true, area:true},
 ];
 const CHECKS = [{c:"W", label:"CARGA LISON"},{c:"X", label:"FOTO EN LISON"}];
 const GROUPS = [
-  {id:"ext", t:"Medidas externas", u:"cm", cls:"grid3"}, {id:"ext2", t:"Colapsado y estiba", cls:"grid2"},
-  {id:"int", t:"Medidas internas", u:"cm", cls:"grid3"}, {id:"inm", t:"Inmersión", u:"cm", cls:"grid2"},
-  {id:"peso", t:"Peso", u:"kg", cls:"grid2"}, {id:"clas", t:"Clasificación", cls:""},
+  {id:"ext", t:"Medidas externas", u:"cm", cls:"grid3"}, {id:"ext2", t:"Colapsado y estiba", o:true, cls:"grid2"},
+  {id:"int", t:"Medidas internas", u:"cm", cls:"grid3"}, {id:"inm", t:"Inmersión", u:"cm", o:true, cls:"grid2"},
+  {id:"peso", t:"Peso", u:"kg", o:true, cls:"grid2"}, {id:"clas", t:"Clasificación", cls:""},
   {id:"otros", t:"Otros (opcional)", cls:""},
 ];
-const CHECK_COLS = FIELDS.filter(f=>!f.optional).map(f=>f.c);
+// Obligatorios: medidas externas e internas, tipo, material y al menos una foto
+const CHECK_COLS = FIELDS.filter(f=>f.req).map(f=>f.c);
+const TOTAL_REQ = CHECK_COLS.length + 1;
 const FIELD_BY_COL = Object.fromEntries(FIELDS.map(f=>[f.c,f]));
 
 const $ = s => document.querySelector(s);
@@ -495,6 +499,11 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&l
 const xesc = s => String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
 const xunesc = s => s.replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&#(\d+);/g,(m,d)=>String.fromCodePoint(+d)).replace(/&#x([0-9a-f]+);/gi,(m,h)=>String.fromCodePoint(parseInt(h,16))).replace(/&amp;/g,"&");
 const isEmpty = v => v === null || v === undefined || String(v).trim() === "";
+// "-" en el Excel significa que faltaba la información: se cuenta como faltante
+const isMissing = v => isEmpty(v) || String(v).trim() === "-";
+// En la app, el botón N/A antes guardaba "-"; ahora se guarda "N/A" (no aplica = dato completo)
+function normVals(vals){ const o = Object.assign({}, vals || {}); for (const c in o) if (o[c] === "-") o[c] = "N/A"; return o; }
+const normRec = r => (r && r.vals ? Object.assign({}, r, {vals: normVals(r.vals)}) : r);
 const colNum = c => [...c].reduce((n,ch)=>n*26+ch.charCodeAt(0)-64,0);
 const who = e => String(e||"").split("@")[0] || "—";
 const fdate = t => { const d = new Date(t); return d.toLocaleDateString([], {day:"2-digit",month:"2-digit"}) + " " + d.toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"}); };
@@ -564,7 +573,7 @@ const photosOf = k => PHOTOS.get(k) || [];
 
 async function loadShared(){
   RECS.clear(); PHOTOS.clear();
-  (await fetchAll("registros")).forEach(r=>RECS.set(r.lison, r));
+  (await fetchAll("registros")).forEach(r=>RECS.set(r.lison, normRec(r)));
   (await fetchAll("fotos")).forEach(setPhoto);
 }
 let channel = null, reconnT = null;
@@ -583,7 +592,7 @@ function subscribeLive(){
     .on("postgres_changes", {event:"*", schema:"public", table:"registros"}, ev => {
       let k;
       if (ev.eventType === "DELETE"){ k = ev.old && ev.old.lison; if (k) RECS.delete(k); }
-      else { k = ev.new.lison; RECS.set(k, ev.new); }
+      else { k = ev.new.lison; RECS.set(k, normRec(ev.new)); }
       onRemoteChange(k, ev.eventType==="DELETE" ? null : ev.new.actualizado_por);
     })
     .on("postgres_changes", {event:"*", schema:"public", table:"fotos"}, ev => {
@@ -601,7 +610,7 @@ let refreshT = null;
 function onRemoteChange(k, by){
   clearTimeout(refreshT);
   refreshT = setTimeout(()=>{
-    refreshBadge();
+    refreshBadge(); if (BASE) showBase();
     if (!$("#tab-registros").classList.contains("hidden")) renderList();
     if (!$("#tab-exportar").classList.contains("hidden")) renderExport();
     const formOpen = $("#formSheet").classList.contains("open");
@@ -712,7 +721,8 @@ function askBaseFile(){
     $("#gbFile").onchange = e => { const f = e.target.files[0]; if (!f) return; g.classList.add("hidden"); res(f); };
   });
 }
-function missingOf(vals){ return CHECK_COLS.filter(c => isEmpty(vals[c])); }
+function missingOf(vals, k){ const m = CHECK_COLS.filter(c => isMissing(vals[c])); if (k !== undefined && !photosOf(k).length) m.push("FOTOS"); return m; }
+const labelOf = c => c === "FOTOS" ? "Fotos" : FIELD_BY_COL[c].label;
 
 /* ================= Pestañas ================= */
 document.querySelectorAll("nav button").forEach(b => b.onclick = () => { SFX.tab(); showTab(b.dataset.tab); });
@@ -740,20 +750,20 @@ function teamLine(rec, photos){
   if (photos.length) bits.push(`${photos.length} foto(s)`);
   return `<div class="status s-info"><small style="margin:0">👥 ${bits.join(" · ")}</small></div>`;
 }
-const filled = vals => CHECK_COLS.filter(c => !isEmpty(vals[c])).length;
+const filled = (vals, k) => TOTAL_REQ - missingOf(vals, k).length;
 function meterHTML(n){
-  const t = CHECK_COLS.length;
-  return `<div class="meter">${Array.from({length:t}, (_, i) => `<i class="${i < n ? "f" : ""}" style="animation-delay:${i*25}ms"></i>`).join("")}</div><div class="meter-lbl"><span>DATOS</span><span>${n}/${t} · ${Math.round(n*100/t)}%</span></div>`;
+  const t = TOTAL_REQ;
+  return `<div class="meter">${Array.from({length:t}, (_, i) => `<i class="${i < n ? "f" : ""}" style="animation-delay:${i*25}ms"></i>`).join("")}</div><div class="meter-lbl"><span>OBLIGATORIOS</span><span>${n}/${t} · ${Math.round(n*100/t)}%</span></div>`;
 }
-const show = v => isEmpty(v) ? "???" : esc(v);
+const show = (v, opt) => isMissing(v) ? (opt ? "PEND." : "???") : esc(v);
 function screenHTML(k, vals, o){
-  const dims = [vals.C, vals.D, vals.E].every(x => !isEmpty(x)) ? `${esc(vals.C)} × ${esc(vals.D)} × ${esc(vals.E)} cm` : "???";
+  const dims = [vals.C, vals.D, vals.E].every(x => !isMissing(x)) ? `${esc(vals.C)} × ${esc(vals.D)} × ${esc(vals.E)} cm` : "???";
   const body = o.unknown
     ? `<div class="qq" style="margin:16px 0 4px;text-align:center">???</div>`
-    : `${meterHTML(filled(vals))}<div class="scr-grid">
+    : `${meterHTML(filled(vals, k))}<div class="scr-grid">
         <div><b>TIPO</b>${show(vals.P)}</div><div><b>MATERIAL</b>${show(vals.Q)}</div>
         <div class="w"><b>MEDIDA EXTERNA (L×A×H)</b>${dims}</div>
-        <div><b>PROVEEDOR</b>${show(vals.S)}</div><div><b>PROYECTO</b>${show(vals.T)}</div></div>`;
+        <div><b>PROVEEDOR</b>${show(vals.S, 1)}</div><div><b>PROYECTO</b>${show(vals.T, 1)}</div></div>`;
   return `<div class="screen ${o.cls} pop"><div class="scanbar"></div>
     <div class="scr-head"><div><div class="scr-no">Nº LISON</div><div class="scr-id">${esc(k)}</div></div><span class="scr-tag">${esc(o.tag)}</span></div>
     ${body}
@@ -774,18 +784,18 @@ async function doSearch(raw, silent){
   const pend = teamLine(rec, photos);
   if (base){
     const merged = Object.assign({}, base.vals, rec ? rec.vals : {});
-    const miss = missingOf(merged); const missBase = missingOf(base.vals);
-    const sinInfo = miss.length === CHECK_COLS.length;
+    const miss = missingOf(merged, k); const missBase = missingOf(base.vals);
+    const sinInfo = miss.length === TOTAL_REQ;
     const tag = String(base.vals.U ?? "-");
     if (!miss.length){
       kind = "ok";
-      html = screenHTML(k, merged, {cls:"ok", tag, msg:"✓ INFORMACION COMPLETA", sub: missBase.length ? "Completado con datos capturados en la app." : "Ya se tiene toda la información en el Excel."});
+      html = screenHTML(k, merged, {cls:"ok", tag, msg:"✓ INFORMACION COMPLETA", sub: missBase.length ? "Completado con datos capturados en la app." : "Medidas, tipo y material en el Excel, y con fotos."});
     } else if (sinInfo){
       kind = "warn";
       html = screenHTML(k, merged, {cls:"warn", tag, msg:"! SIN INFORMACION", sub:"Está en la lista, pero aún no tiene datos."});
     } else {
       kind = "warn";
-      html = screenHTML(k, merged, {cls:"warn", tag, msg:`! FALTAN ${miss.length} CAMPO(S)`, extra:`<div class="chips">${miss.map(c=>`<span class="chip">${esc(FIELD_BY_COL[c].label)}</span>`).join("")}</div>`});
+      html = screenHTML(k, merged, {cls:"warn", tag, msg:`! FALTAN ${miss.length} DATO(S) OBLIGATORIO(S)`, extra:`<div class="chips">${miss.map(c=>`<span class="chip">${esc(labelOf(c))}</span>`).join("")}</div>`});
     }
     html += pend;
     const label = !miss.length ? "VER / FOTOS" : (sinInfo ? "REGISTRAR" : "COMPLETAR");
@@ -794,7 +804,9 @@ async function doSearch(raw, silent){
       : `<div class="grid2" style="margin-top:22px"><button class="btn" id="goForm">▶ ${label}</button><button class="btn3" id="goDetail">DETALLES</button></div><div id="detail" class="hidden">${detailHTML(merged)}</div>`;
   } else if (rec){
     kind = "warn";
-    html = screenHTML(k, rec.vals || {}, {cls:"warn", tag:"NUEVO", msg:"★ REGISTRADO EN LA APP", sub:"No está en la lista original; se agregará como <b>INDEPENDIENTE</b>."}) + pend
+    const missN = missingOf(rec.vals || {}, k);
+    if (!missN.length) kind = "ok";
+    html = screenHTML(k, rec.vals || {}, {cls: missN.length ? "warn" : "ok", tag:"NUEVO", msg: missN.length ? `★ REGISTRADO · FALTAN ${missN.length}` : "★ REGISTRADO · COMPLETO", sub:"No está en la lista original; se agregará como <b>INDEPENDIENTE</b>.", extra: missN.length ? `<div class="chips">${missN.map(c=>`<span class="chip">${esc(labelOf(c))}</span>`).join("")}</div>` : ""}) + pend
       + `<div class="grid2" style="margin-top:22px"><button class="btn" id="goForm">▶ EDITAR</button><button class="btn3" id="goDetail">DETALLES</button></div><div id="detail" class="hidden">${detailHTML(Object.assign({U:"INDEPENDIENTE"}, rec.vals))}</div>`;
   } else {
     kind = "bad";
@@ -818,9 +830,9 @@ async function doSearch(raw, silent){
     if (wasOpen) tog(true);
   }
 }
-function fmt(v){ if (v===true) return "Sí"; if (v===false) return "No"; return isEmpty(v) ? '<span style="color:var(--warn)">— falta —</span>' : esc(v); }
+function fmt(v){ if (v===true) return "Sí"; if (v===false) return "No"; return isMissing(v) ? '<span style="color:var(--warn)">— falta —</span>' : esc(v); }
 function detailHTML(vals){
-  const items = FIELDS.map(f=>`<dt>${esc(f.label)}${f.unit?" ("+f.unit+")":""}</dt><dd>${f.optional && isEmpty(vals[f.c]) ? "-" : fmt(vals[f.c])}</dd>`).join("")
+  const items = FIELDS.map(f=>`<dt>${esc(f.label)}${f.unit?" ("+f.unit+")":""}${f.req?" *":""}</dt><dd>${f.optional && isEmpty(vals[f.c]) ? "-" : (f.pend && isMissing(vals[f.c]) ? '<span style="color:var(--muted)">pendiente</span>' : fmt(vals[f.c]))}</dd>`).join("")
     + `<dt>ORIGEN</dt><dd>${fmt(vals.U)}</dd>` + CHECKS.map(c=>`<dt>${c.label}</dt><dd>${fmt(vals[c.c] ?? false)}</dd>`).join("");
   return `<dl class="kv">${items}</dl>`;
 }
@@ -845,19 +857,20 @@ function openForm(k){
   let html = "";
   for (const g of GROUPS){
     const fs = FIELDS.filter(f=>f.grp===g.id); if (!fs.length) continue;
-    html += (g.t ? `<h3>${g.t}${g.u?` <span class="u">(${g.u})</span>`:""}${fs.some(f=>f.req)?' <span class="req">*</span>':""}</h3>` : "") + `<div class="${g.cls}">`;
+    html += (g.t ? `<h3>${g.t}${g.u?` <span class="u">(${g.u})</span>`:""}${g.o?' <span class="u">· opcional</span>':""}${fs.some(f=>f.req)?' <span class="req">*</span>':""}</h3>` : "") + `<div class="${g.cls}">`;
     for (const f of fs){
-      const has = !isEmpty(known[f.c]);
+      const has = !isMissing(known[f.c]);
       const v = has ? known[f.c] : (vals[f.c] ?? "");
-      const inApp = !has && !isEmpty(vals[f.c]);
+      const inApp = !has && !isMissing(vals[f.c]);
       const lab = `${esc(f.s || f.label)}${f.req?' <span class="req">*</span>':""}`;
-      const side = has ? '<span class="known" title="Dato del Excel">✓XLS</span>' : (inApp ? '<span class="known" style="color:var(--brand)" title="Capturado en la app">✓APP</span>' : ((!f.req && !f.optional) ? `<button type="button" class="na" data-na="${f.c}">N/A</button>` : ""));
+      const side = has ? '<span class="known" title="Dato del Excel">✓XLS</span>' : (inApp ? '<span class="known" style="color:var(--brand)" title="Capturado en la app">✓APP</span>' : "");
       const inp = f.area
         ? `<textarea name="${f.c}" rows="2" ${has?"readonly":""}>${esc(v)}</textarea>`
-        : `<input name="${f.c}" value="${esc(v)}" ${has?"readonly":""} ${f.num?'inputmode="decimal"':""} ${f.list?`list="dl${f.c}"`:""} placeholder="${f.ph||(f.num?"0":"")}" autocomplete="off">`;
+        : `<input name="${f.c}" value="${esc(v)}" ${has?"readonly":""} ${f.num?'inputmode="decimal"':""} ${f.list?`list="dl${f.c}"`:""} placeholder="${f.pend && !v ? "PENDIENTE" : (f.ph||(f.num?"0":""))}" autocomplete="off">`;
       let optsHTML = "";
       if (f.opts && !has){ optsHTML = `<div class="chips" data-opts="${f.c}">${(BASE.opts[f.c]||[]).slice(0, f.c==="P"?18:10).map(o=>`<button type="button" class="opt ${String(v)===o?"sel":""}">${esc(o)}</button>`).join("")}</div>`; }
-      html += `<div class="field ${(!has && !inApp && !f.optional)?"miss":""}" data-f="${f.c}"><label><span>${lab}</span>${side}</label>${inp}${optsHTML}</div>`;
+      if (f.pend && !has) optsHTML += `<div class="chips pend" data-pend="${f.c}"><button type="button" class="opt ${String(v)==="N/A"?"sel":""}" data-v="N/A">N/A</button><button type="button" class="opt ${!v?"sel":""}" data-v="">PENDIENTE</button></div>`;
+      html += `<div class="field ${(f.req && !has && !inApp)?"miss":""}" data-f="${f.c}"><label><span>${lab}</span>${side}</label>${inp}${optsHTML}</div>`;
     }
     html += "</div>";
   }
@@ -867,7 +880,12 @@ function openForm(k){
   }).join("") + `</div>`;
   for (const c of ["S","T"]) html += `<datalist id="dl${c}">${(BASE.opts[c]||[]).map(o=>`<option value="${esc(o)}">`).join("")}</datalist>`;
   $("#formFields").innerHTML = `<div class="card">${html}</div>`;
-  $("#formFields").querySelectorAll("[data-na]").forEach(b=>b.onclick=()=>{ const i=$(`#recForm [name="${b.dataset.na}"]`); i.value="-"; i.dispatchEvent(new Event("input")); });
+  $("#formFields").querySelectorAll("[data-pend]").forEach(box=>{
+    const i = $(`#recForm [name="${box.dataset.pend}"]`); const ph = i.getAttribute("placeholder");
+    const sync = () => { const v = i.value.trim(); box.querySelectorAll("button").forEach(x=>x.classList.toggle("sel", x.dataset.v === "N/A" ? /^n\/?a$/i.test(v) : v === "")); };
+    box.querySelectorAll("button").forEach(b=>b.onclick=()=>{ i.value = b.dataset.v; i.placeholder = b.dataset.v ? ph : "PENDIENTE"; i.dispatchEvent(new Event("input")); });
+    i.addEventListener("input", sync);
+  });
   $("#formFields").querySelectorAll("[data-opts]").forEach(box=>{
     const i = $(`#recForm [name="${box.dataset.opts}"]`);
     box.querySelectorAll("button").forEach(b=>b.onclick=()=>{ i.value=b.textContent; box.querySelectorAll("button").forEach(x=>x.classList.toggle("sel",x===b)); i.closest(".field").classList.remove("err"); });
@@ -882,7 +900,7 @@ function openForm(k){
 }
 function closeForm(){ $("#formSheet").classList.remove("open"); document.body.style.overflow=""; if (current) doSearch(current, true); }
 $("#formClose").onclick = closeForm;
-function parseNum(s){ const t = String(s).trim().replace(",","."); if (t==="-") return "-"; if (t==="") return ""; const n = Number(t); return isNaN(n) ? null : n; }
+function parseNum(s){ const t = String(s).trim().replace(",","."); if (/^n\/?a$/i.test(t)) return "N/A"; if (t==="-" || t==="") return ""; const n = Number(t); return isNaN(n) ? null : n; }
 
 async function ensureRecord(k){
   if (RECS.has(k)) return;
@@ -895,10 +913,12 @@ $("#btnSave").onclick = async () => {
   const known = formBase ? formBase.vals : {};
   const vals = {}; const cleared = []; const errs = [];
   for (const f of FIELDS){
-    if (!isEmpty(known[f.c])) continue;
+    if (!isMissing(known[f.c])) continue;
     const el = $(`#recForm [name="${f.c}"]`); let v = el.value.trim();
+    if (v === "-") v = "";
+    if (/^n\/?a$/i.test(v)) v = "N/A";
     if (f.num && v !== ""){ const n = parseNum(v); if (n === null){ errs.push(f); continue; } v = n; }
-    if (f.req){ if (v === "" || (f.num && (v === "-" || !(v > 0)))){ errs.push(f); continue; } }
+    if (f.req){ if (v === "" || v === "N/A" || (f.num && !(v > 0))){ errs.push(f); continue; } }
     if (v !== "") vals[f.c] = v; else if (formLoaded[f.c] !== undefined) cleared.push(f.c);
   }
   for (const c of CHECKS){ const el = $(`#recForm [name="${c.c}"]`); if (el.disabled) continue; if (el.checked) vals[c.c] = true; else if (formLoaded[c.c] !== undefined) cleared.push(c.c); }
@@ -908,12 +928,16 @@ $("#btnSave").onclick = async () => {
     $(`#recForm [data-f="${errs[0].c}"]`).scrollIntoView({behavior:"smooth",block:"center"});
     SFX.error(); buzz(120); toast("Revisa: " + errs.map(f=>f.label).join(", "), 4000); return;
   }
-  if (!Object.keys(vals).length && !cleared.length && !photosOf(formKey).length){ toast("No capturaste datos nuevos ni fotos"); return; }
+  if (!photosOf(formKey).length){
+    $("#formThumbs").closest(".card").scrollIntoView({behavior:"smooth", block:"center"});
+    $("#formThumbs").closest(".card").classList.add("shake"); setTimeout(()=>$("#formThumbs").closest(".card").classList.remove("shake"), 500);
+    SFX.error(); buzz(120); toast("Toma al menos una foto del empaque", 4000); return;
+  }
   const btn = $("#btnSave"); btn.disabled = true; btn.innerHTML = '<span class="spin"></span>GUARDANDO…';
   try{
     // Combinar con lo más reciente en la nube (por si otro usuario guardó mientras tanto)
     const cur = sbErr(await sb.from("registros").select("*").eq("lison", formKey).maybeSingle());
-    const merged = Object.assign({}, cur ? cur.vals : {}, vals);
+    const merged = Object.assign({}, normVals(cur ? cur.vals : {}), vals);
     cleared.forEach(c => delete merged[c]);
     const now = new Date().toISOString();
     const row = {lison:formKey, existe: !!formBase, vals: merged, creado: cur ? cur.creado : now, creado_por: cur ? cur.creado_por : ME.email, actualizado: now, actualizado_por: ME.email};
@@ -1027,7 +1051,7 @@ $("#viewer").onclick = () => $("#viewer").classList.remove("open");
 
 /* ================= Lista de registros ================= */
 function allKeys(){ return new Set([...RECS.keys(), ...PHOTOS.keys()]); }
-function refreshBadge(){ const n = allKeys().size; const b=$("#recBadge"); b.textContent=n; b.classList.toggle("hidden", !n); }
+function refreshBadge(){ if (BASE) showBase(); const n = allKeys().size; const b=$("#recBadge"); b.textContent=n; b.classList.toggle("hidden", !n); }
 $("#recFilter").oninput = () => renderList();
 function renderList(){
   const f = norm($("#recFilter").value);
@@ -1039,7 +1063,7 @@ function renderList(){
   if (!items.length){ box.innerHTML = `<p class="muted">${f ? "Sin coincidencias." : "Aún no hay registros. Busca un LISON para empezar."}</p>`; return; }
   box.innerHTML = items.slice(0, 300).map(x=>{
     const isNew = !BASE.rows.has(x.k); const nf = x.r ? Object.keys(x.r.vals||{}).length : 0;
-    const nn = filled(Object.assign({}, (BASE.rows.get(x.k)||{}).vals, x.r ? x.r.vals : {})); const mini = `<div class="mini">${Array.from({length:CHECK_COLS.length},(_,i)=>`<i class="${i<nn?"f":""}"></i>`).join("")}</div>`;
+    const nn = filled(Object.assign({}, (BASE.rows.get(x.k)||{}).vals, x.r ? x.r.vals : {}), x.k); const mini = `<div class="mini">${Array.from({length:TOTAL_REQ},(_,i)=>`<i class="${i<nn?"f":""}"></i>`).join("")}</div>`;
     return `<div class="list-item" data-k="${esc(x.k)}"><div class="grow"><b>${esc(x.k)}</b>${isNew?'<span class="tag t-new">NUEVO</span>':(nf?'<span class="tag t-upd">COMPLETADO</span>':'<span class="tag" style="background:var(--line);color:var(--muted)">SIN DATOS</span>')}${x.n?`<span class="tag t-ph">${x.n} 📷</span>`:""}${mini}<div class="muted">${nf} campo(s) · ${esc(who(x.by))} · ${x.t ? esc(fdate(x.t)) : ""}</div></div><button class="btn3 open" type="button">ABRIR</button>${(nf || x.n) ? `<button class="btnbad del" type="button" aria-label="Eliminar registro">🗑</button>` : ""}</div>`;
   }).join("") + (items.length > 300 ? `<p class="muted">Mostrando 300 de ${items.length}. Usa el filtro.</p>` : "");
   box.querySelectorAll(".list-item").forEach(el => {
@@ -1110,7 +1134,7 @@ async function buildXlsx(){
   const newRecs = recs.filter(r=>!BASE.rows.has(r.lison)).sort((a,b)=>String(a.creado).localeCompare(String(b.creado)));
   for (const rec of recs){
     const b = BASE.rows.get(rec.lison); if (!b) continue;
-    const set = {}; for (const c in rec.vals) if (isEmpty(b.vals[c]) || (rec.vals[c]===true && b.vals[c]!==true)) set[c] = rec.vals[c];
+    const set = {}; for (const c in rec.vals) if (isMissing(b.vals[c]) || (rec.vals[c]===true && b.vals[c]!==true)) set[c] = rec.vals[c];
     if (!Object.keys(set).length) continue;
     const p = rowsPos.get(b.row); edits.set(b.row, patchRow(p.attrs, p.body, b.row, set, tpl));
   }
@@ -1183,8 +1207,9 @@ $("#baseFile").onchange = async e => {
   } catch(err){ BASE = prev; alert("No se pudo usar el archivo: " + err.message); }
 };
 function showBase(){
-  const incompletos = [...BASE.rows.values()].filter(r=>missingOf(r.vals).length).length;
-  $("#baseInfo").textContent = `${BASE.rows.size.toLocaleString()} LISON en lista · ${incompletos.toLocaleString()} con datos faltantes`;
+  let completos = 0;
+  for (const [k, r] of BASE.rows){ const rec = RECS.get(k); if (!missingOf(Object.assign({}, r.vals, rec ? rec.vals : {}), k).length) completos++; }
+  $("#baseInfo").textContent = `${BASE.rows.size.toLocaleString()} LISON · ✓ ${completos.toLocaleString()} completos · ${(BASE.rows.size - completos).toLocaleString()} pendientes`;
   $("#baseDetail").textContent = `Usando: ${BASE.name}${BASE.when ? " (subido " + fdate(BASE.when) + ")" : ""} · hoja "${SHEET_NAME}", ${BASE.total} renglones.`;
 }
 

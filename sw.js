@@ -1,6 +1,6 @@
 // LISON QUEST: guarda la app en el teléfono para que abra al instante.
 // Los datos (Supabase) siempre se piden en vivo; no se guardan aquí.
-const CACHE = "lison-quest-v1";
+const CACHE = "lison-quest-v3";
 const SHELL = ["./", "index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", e => {
