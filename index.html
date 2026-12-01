@@ -293,6 +293,20 @@ input[type=checkbox]:disabled{opacity:.6}
 /* error: signo de admiración y sacudida */
 .m-err .c-box{animation:mShake .14s steps(2) 6}
 .m-err .c-ex{opacity:1;animation:mTw .2s steps(2) infinite}
+/* ---------- confirmaciones con cuenta regresiva ---------- */
+.modal-box.save{box-shadow:0 0 0 4px var(--edge),0 0 0 9px var(--warn),0 0 0 13px var(--edge)}
+.modal-box.save h2{color:var(--warn)}
+.modal-box.save .modal-warn{background:var(--ok)}
+.cd{height:10px;margin-top:16px;background:#0b1226;box-shadow:0 0 0 3px var(--edge)}
+.cd i{display:block;height:100%;width:100%;background:var(--warn)}
+.modal-box.bad .cd i{background:var(--bad)}
+.chg{margin:10px 0 0;padding-left:20px;font-size:19px}
+.chg li{margin:3px 0}
+.chg .x{color:var(--muted);font-size:16px}
+.ico{width:16px;height:16px;vertical-align:-3px;margin-right:6px;display:inline-block}
+.known.ed{color:var(--warn)}
+.player{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--lcd);color:var(--lcd-dark);padding:10px 12px;box-shadow:0 0 0 3px var(--edge);margin-bottom:14px}
+.player span{font:8px var(--font-px)} .player b{font:13px var(--font-px);word-break:break-all;text-align:right}
 @media (prefers-reduced-motion: reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -360,6 +374,13 @@ input[type=checkbox]:disabled{opacity:.6}
       <p class="muted">El Excel es el archivo base sin cambios; solo se agregan o completan los renglones de la hoja <b>Medidas Estatus</b> con lo que el equipo capturó. Cada Excel generado también se guarda en la nube (historial abajo). El ZIP tiene una carpeta por LISON.</p>
     </div>
     <div class="card">
+      <h2>Espacio en la nube</h2>
+      <div id="spaceStats"></div>
+      <button class="btn full" id="btnArchive" style="margin-top:12px">📦 DESCARGAR Y ARCHIVAR FOTOS</button>
+      <p class="muted">Descarga todas las fotos en un ZIP y luego las borra de la nube para liberar espacio. Cada LISON queda marcado con cuántas fotos tuvo (✓ ARCHIVADAS), así que sigue contando como "con fotos". Los registros y datos no se borran.</p>
+      <p class="muted hidden" id="archNeedSql" style="color:var(--warn)">Para usar esta función, primero ejecuta en Supabase el script <b>supabase_archivo_fotos.sql</b>.</p>
+    </div>
+    <div class="card">
       <h2>Excel guardados en la nube</h2>
       <div id="expList" class="muted">Cargando…</div>
     </div>
@@ -374,7 +395,9 @@ input[type=checkbox]:disabled{opacity:.6}
     </div>
     <div class="card">
       <h2>Cuenta</h2>
+      <div class="player"><span>JUGADOR</span><b id="myName">—</b></div>
       <p class="muted" style="margin-top:0" id="whoami"></p>
+      <button class="btn2 full" id="btnName" style="margin-bottom:16px">✎ ELEGIR MI NOMBRE (SOLO 1 VEZ)</button>
       <button class="btn3 full" id="btnLogout">Cerrar sesión</button>
     </div>
   </section>
@@ -469,17 +492,14 @@ input[type=checkbox]:disabled{opacity:.6}
   </main>
 </div>
 
-<div class="modal hidden" id="delModal" role="dialog" aria-modal="true" aria-labelledby="delTitle">
-  <div class="modal-box">
-    <div class="modal-warn" aria-hidden="true">!</div>
-    <h2 id="delTitle">ELIMINAR REGISTRO</h2>
-    <div class="modal-id"><span>Nº LISON</span><b id="delId"></b></div>
-    <div class="modal-sec bad"><h4>SE BORRA</h4><ul id="delWhat"></ul>
-      <label class="chk hidden" id="delPhotosRow" style="margin-top:10px"><input type="checkbox" id="delPhotos"><span id="delPhotosTxt"></span></label>
-    </div>
-    <div class="modal-sec ok"><h4>SE CONSERVA</h4><ul id="delKeep"></ul></div>
-    <p class="muted" style="margin:12px 0 0">El cambio se aplica para todos los usuarios.</p>
-    <div class="grid2" style="margin-top:20px"><button type="button" class="btn3" id="delCancel">CANCELAR</button><button type="button" class="btnbad" id="delOk">ELIMINAR</button></div>
+<div class="modal hidden" id="cfm" role="dialog" aria-modal="true" aria-labelledby="cfmTitle">
+  <div class="modal-box bad" id="cfmBox">
+    <div class="modal-warn" id="cfmIcon" aria-hidden="true">!</div>
+    <h2 id="cfmTitle"></h2>
+    <div class="modal-id hidden" id="cfmIdRow"><span>Nº LISON</span><b id="cfmId"></b></div>
+    <div id="cfmBody"></div>
+    <div class="cd" aria-hidden="true"><i id="cfmBar"></i></div>
+    <div class="grid2" style="margin-top:20px"><button type="button" class="btn3" id="cfmCancel">CANCELAR</button><button type="button" class="btnbad" id="cfmOk">OK</button></div>
   </div>
 </div>
 
@@ -576,7 +596,11 @@ const isMissing = v => isEmpty(v) || String(v).trim() === "-";
 function normVals(vals){ const o = Object.assign({}, vals || {}); for (const c in o) if (o[c] === "-") o[c] = "N/A"; return o; }
 const normRec = r => (r && r.vals ? Object.assign({}, r, {vals: normVals(r.vals)}) : r);
 const colNum = c => [...c].reduce((n,ch)=>n*26+ch.charCodeAt(0)-64,0);
-const who = e => String(e||"").split("@")[0] || "—";
+const PROFILES = new Map(); // email -> nombre de jugador
+let PROF_OK = false;
+const who = e => PROFILES.get(e) || String(e||"").split("@")[0] || "—";
+const fdt = t => { if (!t) return ""; const d = new Date(t), p = n => String(n).padStart(2,"0"); return `${p(d.getDate())}/${p(d.getMonth()+1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`; };
+const PENCIL = '<svg class="ico" viewBox="0 0 8 8" shape-rendering="crispEdges" aria-hidden="true"><rect x="0" y="7" width="1" height="1" fill="#05070c"/><rect x="0" y="6" width="1" height="1" fill="#f3c48a"/><rect x="1" y="7" width="1" height="1" fill="#f3c48a"/><rect x="1" y="6" width="1" height="1" fill="#f3c48a"/><rect x="2" y="5" width="1" height="2" fill="#e88a1a"/><rect x="1" y="5" width="1" height="1" fill="#e88a1a"/><rect x="3" y="4" width="1" height="2" fill="#e88a1a"/><rect x="2" y="4" width="1" height="1" fill="#e88a1a"/><rect x="4" y="3" width="1" height="2" fill="#e88a1a"/><rect x="3" y="3" width="1" height="1" fill="#e88a1a"/><rect x="5" y="2" width="1" height="2" fill="#9aa8b6"/><rect x="4" y="2" width="1" height="1" fill="#9aa8b6"/><rect x="6" y="1" width="1" height="2" fill="#ff7a9a"/><rect x="5" y="1" width="1" height="1" fill="#ff7a9a"/><rect x="6" y="0" width="1" height="1" fill="#ff7a9a"/><rect x="7" y="1" width="1" height="1" fill="#ff7a9a"/></svg>';
 const fdate = t => { const d = new Date(t); return d.toLocaleDateString([], {day:"2-digit",month:"2-digit"}) + " " + d.toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"}); };
 function toast(msg, ms=2600){const t=$("#toast");t.textContent=msg;t.classList.add("show");clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove("show"),ms);}
 function lsGet(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
@@ -648,6 +672,17 @@ function dropPhoto(id){ for (const [k,a] of PHOTOS){ const i = a.findIndex(x=>x.
 const getRec = k => RECS.get(k) || null;
 const photosOf = k => PHOTOS.get(k) || [];
 
+async function loadProfiles(){
+  try{
+    const r = await sb.from("perfiles").select("*"); if (r.error) throw r.error;
+    PROFILES.clear(); (r.data || []).forEach(p => PROFILES.set(p.email, p.nombre)); PROF_OK = true;
+  } catch(e){ PROF_OK = false; console.warn("Tabla perfiles no disponible:", e.message || e); }
+}
+let ARCH_OK = false, BYTES_OK = false;
+async function probeColumns(){
+  try{ const r = await sb.from("registros").select("fotos_archivadas").limit(1); ARCH_OK = !r.error; }catch(e){ ARCH_OK = false; }
+  try{ const r = await sb.from("fotos").select("bytes").limit(1); BYTES_OK = !r.error; }catch(e){ BYTES_OK = false; }
+}
 async function loadShared(){
   RECS.clear(); PHOTOS.clear();
   (await fetchAll("registros")).forEach(r=>RECS.set(r.lison, normRec(r)));
@@ -678,7 +713,11 @@ function subscribeLive(){
       else { setPhoto(ev.new); k = ev.new.lison; }
       onRemoteChange(k, ev.eventType==="DELETE" ? null : ev.new.autor);
     })
-    .subscribe(st => {
+    ;
+  if (PROF_OK) channel = channel.on("postgres_changes", {event:"*", schema:"public", table:"perfiles"}, ev => {
+      if (ev.new && ev.new.email){ PROFILES.set(ev.new.email, ev.new.nombre); renderAccount(); onRemoteChange(current, null); }
+    });
+  channel = channel.subscribe(st => {
       $("#liveDot").classList.toggle("on", st === "SUBSCRIBED");
       if (st === "CHANNEL_ERROR" || st === "TIMED_OUT" || st === "CLOSED") reconnectLive();
     });
@@ -801,7 +840,8 @@ function askBaseFile(){
 // Los LISON que ya tenían medidas externas e internas en el Excel ya cuentan con fotos (las tiene el equipo)
 const MEAS = ["C","D","E","H","I","J"];
 function prevPhotos(k){ const b = BASE && BASE.rows.get(k); return !!(b && MEAS.every(c => !isMissing(b.vals[c]))); }
-const hasPhotos = k => photosOf(k).length > 0 || prevPhotos(k);
+const archived = k => { const r = getRec(k); return r && r.fotos_archivadas > 0 ? r.fotos_archivadas : 0; };
+const hasPhotos = k => photosOf(k).length > 0 || prevPhotos(k) || archived(k) > 0;
 function missingOf(vals, k){ const m = CHECK_COLS.filter(c => isMissing(vals[c])); if (k !== undefined && !hasPhotos(k)) m.push("FOTOS"); return m; }
 const labelOf = c => c === "FOTOS" ? "Fotos" : FIELD_BY_COL[c].label;
 
@@ -827,9 +867,13 @@ $("#q").oninput = () => {
 function teamLine(rec, photos){
   if (!rec && !photos.length) return "";
   const bits = [];
-  if (rec && Object.keys(rec.vals||{}).length){ bits.push(`${rec.existe || BASE.rows.has(rec.lison) ? "Completado" : "Registrado"} en la app por <b>${esc(who(rec.actualizado_por || rec.creado_por))}</b> · ${esc(fdate(rec.actualizado))}`); }
-  if (photos.length) bits.push(`${photos.length} foto(s)`);
-  return `<div class="status s-info"><small style="margin:0">👥 ${bits.join(" · ")}</small></div>`;
+  if (rec && Object.keys(rec.vals||{}).length){
+    bits.push(`Creado por <b>${esc(who(rec.creado_por))}</b> · ${esc(fdt(rec.creado))}`);
+    if (rec.actualizado_por && (rec.actualizado_por !== rec.creado_por || fdt(rec.actualizado) !== fdt(rec.creado))) bits.push(`Editado por <b>${esc(who(rec.actualizado_por))}</b> · ${esc(fdt(rec.actualizado))}`);
+  }
+  if (photos.length) bits.push(`📷 ${photos.length} foto(s) en la app`);
+  if (!bits.length) return "";
+  return `<div class="status s-info"><small style="margin:0">👥 ${bits.join("<br>")}</small></div>`;
 }
 const filled = (vals, k) => TOTAL_REQ - missingOf(vals, k).length;
 function meterHTML(n){
@@ -837,6 +881,13 @@ function meterHTML(n){
   return `<div class="meter">${Array.from({length:t}, (_, i) => `<i class="${i < n ? "f" : ""}" style="animation-delay:${i*25}ms"></i>`).join("")}</div><div class="meter-lbl"><span>OBLIGATORIOS</span><span>${n}/${t} · ${Math.round(n*100/t)}%</span></div>`;
 }
 const show = (v, opt) => isMissing(v) ? (opt ? "PEND." : "???") : esc(v);
+function fotosTxt(k){
+  const parts = []; const np = photosOf(k).length, na = archived(k);
+  if (np) parts.push(`${np} en la nube`);
+  if (na) parts.push(`${na} archivada(s) ✓`);
+  if (prevPhotos(k)) parts.push("previas ✓");
+  return parts.length ? parts.join(" · ") : "???";
+}
 function screenHTML(k, vals, o){
   const dims = [vals.C, vals.D, vals.E].every(x => !isMissing(x)) ? `${esc(vals.C)} × ${esc(vals.D)} × ${esc(vals.E)} cm` : "???";
   const body = o.unknown
@@ -845,7 +896,7 @@ function screenHTML(k, vals, o){
         <div><b>TIPO</b>${show(vals.P)}</div><div><b>MATERIAL</b>${show(vals.Q)}</div>
         <div class="w"><b>MEDIDA EXTERNA (L×A×H)</b>${dims}</div>
         <div class="w"><b>MEDIDA INTERNA (L×A×H)</b>${[vals.H, vals.I, vals.J].every(x => !isMissing(x)) ? `${esc(vals.H)} × ${esc(vals.I)} × ${esc(vals.J)} cm` : "???"}</div>
-        <div class="w"><b>FOTOS</b>${photosOf(k).length ? `${photosOf(k).length} en la app${prevPhotos(k) ? " + previas" : ""}` : (prevPhotos(k) ? "PREVIAS ✓ (ya registradas)" : "???")}</div>
+        <div class="w"><b>FOTOS</b>${fotosTxt(k)}</div>
         <div><b>PROVEEDOR</b>${show(vals.S, 1)}</div><div><b>PROYECTO</b>${show(vals.T, 1)}</div></div>`;
   return `<div class="screen ${o.cls} pop"><div class="scanbar"></div>
     <div class="scr-head"><div><div class="scr-no">Nº LISON</div><div class="scr-id">${esc(k)}</div></div><span class="scr-tag">${esc(o.tag)}</span></div>
@@ -881,16 +932,16 @@ async function doSearch(raw, silent){
       html = screenHTML(k, merged, {cls:"warn", tag, msg:`! FALTAN ${miss.length} DATO(S) OBLIGATORIO(S)`, extra:`<div class="chips">${miss.map(c=>`<span class="chip">${esc(labelOf(c))}</span>`).join("")}</div>`});
     }
     html += pend;
-    const label = !miss.length ? "VER / FOTOS" : (sinInfo ? "REGISTRAR" : "COMPLETAR");
+    const label = !miss.length ? "EDITAR" : (sinInfo ? "REGISTRAR" : "COMPLETAR");
     html += sinInfo
-      ? `<button class="btn full" id="goForm" style="margin-top:22px">▶ ${label}</button>`
-      : `<div class="grid2" style="margin-top:22px"><button class="btn" id="goForm">▶ ${label}</button><button class="btn3" id="goDetail">DETALLES</button></div><div id="detail" class="hidden">${detailHTML(merged)}</div>`;
+      ? `<button class="btn full" id="goForm" style="margin-top:22px">${PENCIL}${label}</button>`
+      : `<div class="grid2" style="margin-top:22px"><button class="btn" id="goForm">${PENCIL}${label}</button><button class="btn3" id="goDetail">DETALLES</button></div><div id="detail" class="hidden">${detailHTML(merged)}</div>`;
   } else if (rec){
     kind = "warn";
     const missN = missingOf(rec.vals || {}, k);
     if (!missN.length) kind = "ok";
     html = screenHTML(k, rec.vals || {}, {cls: missN.length ? "warn" : "ok", tag:"NUEVO", msg: missN.length ? `★ REGISTRADO · FALTAN ${missN.length}` : "★ REGISTRADO · COMPLETO", sub:"No está en la lista original; se agregará como <b>INDEPENDIENTE</b>.", extra: missN.length ? `<div class="chips">${missN.map(c=>`<span class="chip">${esc(labelOf(c))}</span>`).join("")}</div>` : ""}) + pend
-      + `<div class="grid2" style="margin-top:22px"><button class="btn" id="goForm">▶ EDITAR</button><button class="btn3" id="goDetail">DETALLES</button></div><div id="detail" class="hidden">${detailHTML(Object.assign({U:"INDEPENDIENTE"}, rec.vals))}</div>`;
+      + `<div class="grid2" style="margin-top:22px"><button class="btn" id="goForm">${PENCIL}EDITAR</button><button class="btn3" id="goDetail">DETALLES</button></div><div id="detail" class="hidden">${detailHTML(Object.assign({U:"INDEPENDIENTE"}, rec.vals))}</div>`;
   } else {
     kind = "bad";
     html = screenHTML(k, {}, {cls:"bad", tag:"DESCONOCIDO", unknown:true, msg:"✕ NO EXISTE EN LA LISTA", sub:"Si lo registras se agregará como <b>ORIGEN: INDEPENDIENTE</b>."}) + pend
@@ -926,7 +977,7 @@ function renderNotice(){
   const rec = getRec(formKey); const box = $("#formNotice");
   if (rec && Object.keys(rec.vals||{}).length){
     const mine = rec.actualizado_por === ME.email;
-    box.innerHTML = `<div class="card status ${mine?"s-info":"s-warn"}" style="margin:0 0 14px;font-weight:500">${mine ? "Tú registraste" : `<b>${esc(who(rec.actualizado_por))}</b> ya registró`} datos de este LISON (${esc(fdate(rec.actualizado))}). Puedes completarlos o corregirlos; al guardar se combinan los cambios.</div>`;
+    box.innerHTML = `<div class="card status ${mine?"s-info":"s-warn"}" style="margin:0 0 14px;font-weight:500">${mine ? "Tú editaste" : `<b>${esc(who(rec.actualizado_por))}</b> editó`} este LISON por última vez (${esc(fdt(rec.actualizado))}). Puedes completar o corregir cualquier dato; al guardar se combinan los cambios.</div>`;
   } else box.innerHTML = "";
 }
 function openForm(k){
@@ -934,7 +985,7 @@ function openForm(k){
   const rec = getRec(k);
   const known = formBase ? formBase.vals : {};
   const vals = rec ? (rec.vals||{}) : {};
-  formLoaded = Object.assign({}, vals);
+  formLoaded = {};
   $("#formTitle").textContent = "LISON " + k;
   $("#formSub").textContent = formBase ? `Renglón ${formBase.row} · Origen: ${known.U ?? "-"}` : "Nuevo · ORIGEN: INDEPENDIENTE";
   let html = "";
@@ -942,24 +993,29 @@ function openForm(k){
     const fs = FIELDS.filter(f=>f.grp===g.id); if (!fs.length) continue;
     html += (g.t ? `<h3>${g.t}${g.u?` <span class="u">(${g.u})</span>`:""}${g.o?' <span class="u">· opcional</span>':""}${fs.some(f=>f.req)?' <span class="req">*</span>':""}</h3>` : "") + `<div class="${g.cls}">`;
     for (const f of fs){
-      const has = !isMissing(known[f.c]);
-      const v = has ? known[f.c] : (vals[f.c] ?? "");
-      const inApp = !has && !isMissing(vals[f.c]);
+      const baseHas = !isMissing(known[f.c]);
+      const over = Object.prototype.hasOwnProperty.call(vals, f.c);
+      const cv = over ? vals[f.c] : known[f.c];
+      const v = isMissing(cv) ? "" : cv;
+      formLoaded[f.c] = v === "" ? "" : String(v);
       const lab = `${esc(f.s || f.label)}${f.req?' <span class="req">*</span>':""}`;
-      const side = has ? '<span class="known" title="Dato del Excel">✓XLS</span>' : (inApp ? '<span class="known" style="color:var(--brand)" title="Capturado en la app">✓APP</span>' : "");
+      const side = over && baseHas ? '<span class="known ed" title="Dato del Excel corregido en la app">✎EDIT</span>'
+        : (over && v !== "" ? '<span class="known" style="color:var(--brand)" title="Capturado en la app">✓APP</span>'
+        : (baseHas ? '<span class="known" title="Dato del Excel">✓XLS</span>' : ""));
       const inp = f.area
-        ? `<textarea name="${f.c}" rows="2" ${has?"readonly":""}>${esc(v)}</textarea>`
-        : `<input name="${f.c}" value="${esc(v)}" ${has?"readonly":""} ${f.num?'inputmode="decimal"':""} ${f.list?`list="dl${f.c}"`:""} placeholder="${f.pend && !v ? "PENDIENTE" : (f.ph||(f.num?"0":""))}" autocomplete="off">`;
+        ? `<textarea name="${f.c}" rows="2">${esc(v)}</textarea>`
+        : `<input name="${f.c}" value="${esc(v)}" ${f.num?'inputmode="decimal"':""} ${f.list?`list="dl${f.c}"`:""} placeholder="${f.pend && !v ? "PENDIENTE" : (f.ph||(f.num?"0":""))}" autocomplete="off">`;
       let optsHTML = "";
-      if (f.opts && !has){ optsHTML = `<div class="chips" data-opts="${f.c}">${(BASE.opts[f.c]||[]).slice(0, f.c==="P"?18:10).map(o=>`<button type="button" class="opt ${String(v)===o?"sel":""}">${esc(o)}</button>`).join("")}</div>`; }
-      if (f.pend && !has) optsHTML += `<div class="chips pend" data-pend="${f.c}"><button type="button" class="opt ${String(v)==="N/A"?"sel":""}" data-v="N/A">N/A</button><button type="button" class="opt ${!v?"sel":""}" data-v="">PENDIENTE</button></div>`;
-      html += `<div class="field ${(f.req && !has && !inApp)?"miss":""}" data-f="${f.c}"><label><span>${lab}</span>${side}</label>${inp}${optsHTML}</div>`;
+      if (f.opts){ optsHTML = `<div class="chips" data-opts="${f.c}">${(BASE.opts[f.c]||[]).slice(0, f.c==="P"?18:10).map(o=>`<button type="button" class="opt ${String(v)===o?"sel":""}">${esc(o)}</button>`).join("")}</div>`; }
+      if (f.pend) optsHTML += `<div class="chips pend" data-pend="${f.c}"><button type="button" class="opt ${String(v)==="N/A"?"sel":""}" data-v="N/A">N/A</button><button type="button" class="opt ${!v?"sel":""}" data-v="">PENDIENTE</button></div>`;
+      html += `<div class="field ${(f.req && v==="")?"miss":""}" data-f="${f.c}"><label><span>${lab}</span>${side}</label>${inp}${optsHTML}</div>`;
     }
     html += "</div>";
   }
   html += `<h3>Control</h3><div class="grid2">` + CHECKS.map(c=>{
-    const kv = known[c.c] === true; const v = kv || (vals[c.c] === true);
-    return `<label class="chk"><input type="checkbox" name="${c.c}" ${v?"checked":""} ${kv?"disabled":""}>${c.label}</label>`;
+    const v = Object.prototype.hasOwnProperty.call(vals, c.c) ? vals[c.c] === true : known[c.c] === true;
+    formLoaded[c.c] = v;
+    return `<label class="chk"><input type="checkbox" name="${c.c}" ${v?"checked":""}>${c.label}</label>`;
   }).join("") + `</div>`;
   for (const c of ["S","T"]) html += `<datalist id="dl${c}">${(BASE.opts[c]||[]).map(o=>`<option value="${esc(o)}">`).join("")}</datalist>`;
   $("#formFields").innerHTML = `<div class="card">${html}</div>`;
@@ -992,67 +1048,101 @@ async function ensureRecord(k){
   sbErr(await sb.from("registros").upsert(row, {onConflict:"lison", ignoreDuplicates:true}));
   if (!RECS.has(k)) RECS.set(k, row);
 }
+const shownVal = v => (v === "" || v === undefined || v === null) ? "PENDIENTE" : String(v);
 $("#btnSave").onclick = async () => {
   const known = formBase ? formBase.vals : {};
-  const vals = {}; const cleared = []; const errs = [];
+  const changes = []; const decide = {}; const errs = [];
   for (const f of FIELDS){
-    if (!isMissing(known[f.c])) continue;
     const el = $(`#recForm [name="${f.c}"]`); let v = el.value.trim();
     if (v === "-") v = "";
     if (/^n\/?a$/i.test(v)) v = "N/A";
-    if (f.num && v !== ""){ const n = parseNum(v); if (n === null){ errs.push(f); continue; } v = n; }
-    if (f.req){ if (v === "" || v === "N/A" || (f.num && !(v > 0))){ errs.push(f); continue; } }
-    if (v !== "") vals[f.c] = v; else if (formLoaded[f.c] !== undefined) cleared.push(f.c);
+    if (f.num && v !== "" && v !== "N/A"){ const n = parseNum(v); if (n === null){ errs.push(f); continue; } v = n; }
+    if (f.req && (v === "" || v === "N/A" || (f.num && !(v > 0)))){ errs.push(f); continue; }
+    const vs = v === "" ? "" : String(v);
+    if (vs !== formLoaded[f.c]){
+      const baseV = isMissing(known[f.c]) ? "" : String(known[f.c]);
+      changes.push({c:f.c, label:f.label, from:formLoaded[f.c], to:vs, xls: baseV !== ""});
+      decide[f.c] = vs === baseV ? undefined : v;   // igual al Excel = sin corrección
+    }
   }
-  for (const c of CHECKS){ const el = $(`#recForm [name="${c.c}"]`); if (el.disabled) continue; if (el.checked) vals[c.c] = true; else if (formLoaded[c.c] !== undefined) cleared.push(c.c); }
+  for (const c of CHECKS){
+    const v = $(`#recForm [name="${c.c}"]`).checked;
+    if (v !== formLoaded[c.c]){ changes.push({c:c.c, label:c.label, from: formLoaded[c.c] ? "Sí" : "No", to: v ? "Sí" : "No"}); decide[c.c] = v === (known[c.c] === true) ? undefined : v; }
+  }
   document.querySelectorAll("#recForm .field").forEach(x=>x.classList.remove("err"));
   if (errs.length){
     errs.forEach(f=>$(`#recForm [data-f="${f.c}"]`).classList.add("err"));
     $(`#recForm [data-f="${errs[0].c}"]`).scrollIntoView({behavior:"smooth",block:"center"});
     SFX.error(); buzz(120); toast("Revisa: " + errs.map(f=>f.label).join(", "), 4000); return;
   }
+  if (!changes.length){ toast("Sin cambios por guardar"); closeForm(); return; }
   if (!hasPhotos(formKey)){
     $("#formThumbs").closest(".card").scrollIntoView({behavior:"smooth", block:"center"});
     $("#formThumbs").closest(".card").classList.add("shake"); setTimeout(()=>$("#formThumbs").closest(".card").classList.remove("shake"), 500);
     SFX.error(); buzz(120); toast("Toma al menos una foto del empaque", 4000); return;
   }
+  const nx = changes.filter(x=>x.xls).length;
+  const body = `<p class="muted" style="margin:12px 0 0">${changes.length} cambio(s)${nx ? ` · ${nx} corrige(n) datos del Excel` : ""}:</p>
+    <ul class="chg">${changes.map(x=>`<li><b>${esc(x.label)}</b>: ${esc(shownVal(x.from))} → <b>${esc(shownVal(x.to))}</b>${x.xls ? ' <span class="x">(Excel)</span>' : ""}</li>`).join("")}</ul>
+    <p class="muted" style="margin:12px 0 0">Quedará registrado a nombre de <b>${esc(who(ME.email))}</b> · ${esc(fdt(new Date()))}.</p>`;
+  SFX.partial();
+  const ok = await confirmBox({title:"¿GUARDAR CAMBIOS?", id:formKey, body, ok:"GUARDAR", tone:"save", icon:"✎", wait:3});
+  if (!ok) return;
   const btn = $("#btnSave"); btn.disabled = true; btn.innerHTML = '<span class="spin"></span>GUARDANDO…';
   try{
-    // Combinar con lo más reciente en la nube (por si otro usuario guardó mientras tanto)
+    // Combinar con lo más reciente en la nube: solo se tocan los campos que esta persona cambió
     const cur = sbErr(await sb.from("registros").select("*").eq("lison", formKey).maybeSingle());
-    const merged = Object.assign({}, normVals(cur ? cur.vals : {}), vals);
-    cleared.forEach(c => delete merged[c]);
+    const merged = normVals(cur ? cur.vals : {});
+    for (const c in decide){ if (decide[c] === undefined) delete merged[c]; else merged[c] = decide[c]; }
     const now = new Date().toISOString();
     const row = {lison:formKey, existe: !!formBase, vals: merged, creado: cur ? cur.creado : now, creado_por: cur ? cur.creado_por : ME.email, actualizado: now, actualizado_por: ME.email};
     sbErr(await sb.from("registros").upsert(row, {onConflict:"lison"}));
-    RECS.set(formKey, row);
+    RECS.set(formKey, Object.assign({}, getRec(formKey) || {}, row));
     refreshBadge(); SFX.save(); leds("ok"); buzz(60); toast("¡Registro guardado! ✓"); closeForm();
   } catch(e){ console.error(e); SFX.error(); alert("No se pudo guardar: " + e.message); }
   btn.disabled = false; btn.textContent = "▶ GUARDAR REGISTRO";
 };
+function confirmBox({title, id, body, ok = "CONFIRMAR", tone = "bad", icon = "!", wait = 3, onOk, onOpen}){
+  const m = $("#cfm"), box = $("#cfmBox"), okB = $("#cfmOk"), bar = $("#cfmBar");
+  box.className = "modal-box " + tone;
+  $("#cfmIcon").textContent = icon; $("#cfmTitle").textContent = title;
+  $("#cfmIdRow").classList.toggle("hidden", !id); $("#cfmId").textContent = id || "";
+  $("#cfmBody").innerHTML = body || "";
+  okB.className = tone === "bad" ? "btnbad" : "btn";
+  m.classList.remove("hidden"); box.scrollTop = 0;
+  if (onOpen) onOpen($("#cfmBody"));
+  return new Promise(res => {
+    let n = wait, iv = null;
+    const paint = () => { okB.disabled = n > 0; okB.textContent = n > 0 ? `${ok} (${n})` : ok; };
+    bar.parentElement.classList.toggle("hidden", !wait);
+    bar.style.transition = "none"; bar.style.width = "100%";
+    if (wait){ void bar.offsetWidth; bar.style.transition = `width ${wait}s steps(${wait * 4})`; bar.style.width = "0%"; }
+    paint();
+    if (wait) iv = setInterval(() => { n--; paint(); if (n > 0) SFX.blip(); else { clearInterval(iv); SFX.tab(); } }, 1000);
+    const onKey = e => { if (e.key === "Escape") close(null); };
+    const close = v => { clearInterval(iv); m.classList.add("hidden"); okB.onclick = $("#cfmCancel").onclick = m.onclick = null; document.removeEventListener("keydown", onKey); res(v); };
+    document.addEventListener("keydown", onKey);
+    $("#cfmCancel").onclick = () => { mascot("idle"); close(null); };
+    m.onclick = e => { if (e.target === m) close(null); };
+    okB.onclick = () => { if (okB.disabled) return; const r = onOk ? onOk($("#cfmBody")) : true; if (r === null || r === false || r === undefined) return; close(r); };
+  });
+}
 const hasCaptured = k => { const r = getRec(k); return !!((r && Object.keys(r.vals||{}).length) || photosOf(k).length); };
 function askDelete(k){
   const r = getRec(k); const nf = r ? Object.keys(r.vals||{}).length : 0; const np = photosOf(k).length; const inBase = BASE.rows.has(k);
-  $("#delId").textContent = k;
+  const edXls = inBase && r ? Object.keys(r.vals||{}).filter(c => !isMissing(BASE.rows.get(k).vals[c])).length : 0;
   const what = [];
-  if (nf) what.push(`${nf} campo(s) capturado(s) en la app`);
+  if (nf) what.push(`${nf} dato(s) capturado(s) o editado(s) en la app` + (edXls ? ` (incluye ${edXls} corrección(es) a datos del Excel, que vuelven a su valor original)` : ""));
   if (!nf && !np) what.push("Nada capturado");
-  $("#delWhat").innerHTML = what.map(x=>`<li>${esc(x)}</li>`).join("") || "";
-  $("#delWhat").classList.toggle("hidden", !what.length);
-  $("#delPhotosRow").classList.toggle("hidden", !np);
-  $("#delPhotos").checked = !nf && np > 0;
-  $("#delPhotosTxt").textContent = `Borrar también ${np} foto(s)`;
-  const keep = [`El número LISON ${k}`];
-  keep.push(inBase ? "Su renglón y los datos del Excel original" : "Su renglón nuevo (ORIGEN: INDEPENDIENTE) en el Excel");
+  const keep = [`El número LISON ${k}`, inBase ? "Su renglón y los datos originales del Excel" : "Su renglón nuevo (ORIGEN: INDEPENDIENTE) en el Excel"];
   if (np) keep.push("Las fotos, si no marcas la casilla");
-  $("#delKeep").innerHTML = keep.map(x=>`<li>${esc(x)}</li>`).join("");
-  const m = $("#delModal"); m.classList.remove("hidden"); SFX.error(); buzz([40,60,40]);
-  return new Promise(res => {
-    const close = v => { m.classList.add("hidden"); $("#delOk").onclick = $("#delCancel").onclick = m.onclick = null; res(v); };
-    $("#delCancel").onclick = () => close(null);
-    m.onclick = e => { if (e.target === m) close(null); };
-    $("#delOk").onclick = () => { if (!nf && !$("#delPhotos").checked){ SFX.error(); toast("Marca la casilla para borrar las fotos"); return; } close({photos: $("#delPhotos").checked}); };
-  });
+  const body = `<div class="modal-sec bad"><h4>SE BORRA</h4><ul>${what.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>
+      ${np ? `<label class="chk" style="margin-top:10px"><input type="checkbox" id="delPhotos" ${!nf ? "checked" : ""}><span>Borrar también ${np} foto(s)</span></label>` : ""}</div>
+    <div class="modal-sec ok"><h4>SE CONSERVA</h4><ul>${keep.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div>
+    <p class="muted" style="margin:12px 0 0">El cambio se aplica para todos los usuarios y queda registrado a nombre de <b>${esc(who(ME.email))}</b>.</p>`;
+  SFX.error(); buzz([40,60,40]);
+  return confirmBox({title:"ELIMINAR REGISTRO", id:k, body, ok:"ELIMINAR", tone:"bad", icon:"!", wait:3,
+    onOk: b => { const cb = b.querySelector("#delPhotos"); const ph = !!(cb && cb.checked); if (!nf && !ph){ SFX.error(); toast("Marca la casilla para borrar las fotos"); return null; } return {photos: ph}; }});
 }
 // Borra lo capturado en la app pero conserva el número LISON (el renglón de "registros" queda con datos vacíos)
 async function deleteRecord(k){
@@ -1065,7 +1155,7 @@ async function deleteRecord(k){
     const cur = getRec(k); const now = new Date().toISOString();
     const row = {lison:k, existe: BASE.rows.has(k), vals:{}, creado: cur ? cur.creado : now, creado_por: cur ? cur.creado_por : ME.email, actualizado: now, actualizado_por: ME.email};
     sbErr(await sb.from("registros").upsert(row, {onConflict:"lison"}));
-    RECS.set(k, row);
+    RECS.set(k, Object.assign({}, getRec(k) || {}, row));
     refreshBadge(); SFX.del(); leds("bad"); toast(`Registro de ${k} eliminado · el LISON se conserva`);
     return true;
   } catch(e){ SFX.error(); alert("No se pudo eliminar: " + e.message); return false; }
@@ -1094,7 +1184,7 @@ document.querySelectorAll("[data-photo-input]").forEach(inp => inp.onchange = as
       const ext = /png/.test(blob.type) ? "png" : "jpg";
       const ruta = `fotos/${k.replace(/[^A-Z0-9_-]/gi,"_")}/${Date.now()}_${rid()}.${ext}`;
       sbErr(await sb.storage.from(BUCKET).upload(ruta, blob, {contentType: blob.type || "image/jpeg", upsert:false}));
-      const row = sbErr(await sb.from("fotos").insert({lison:k, ruta, autor:ME.email}).select().single());
+      const row = sbErr(await sb.from("fotos").insert(Object.assign({lison:k, ruta, autor:ME.email}, BYTES_OK ? {bytes: blob.size} : {})).select().single());
       setPhoto(row); ok++; SFX.shutter();
       if (formKey === k) renderThumbs();
     }
@@ -1147,7 +1237,7 @@ function renderList(){
   box.innerHTML = items.slice(0, 300).map(x=>{
     const isNew = !BASE.rows.has(x.k); const nf = x.r ? Object.keys(x.r.vals||{}).length : 0;
     const nn = filled(Object.assign({}, (BASE.rows.get(x.k)||{}).vals, x.r ? x.r.vals : {}), x.k); const mini = `<div class="mini">${Array.from({length:TOTAL_REQ},(_,i)=>`<i class="${i<nn?"f":""}"></i>`).join("")}</div>`;
-    return `<div class="list-item" data-k="${esc(x.k)}"><div class="grow"><b>${esc(x.k)}</b>${isNew?'<span class="tag t-new">NUEVO</span>':(nf?'<span class="tag t-upd">COMPLETADO</span>':'<span class="tag" style="background:var(--line);color:var(--muted)">SIN DATOS</span>')}${x.n?`<span class="tag t-ph">${x.n} 📷</span>`:""}${mini}<div class="muted">${nf} campo(s) · ${esc(who(x.by))} · ${x.t ? esc(fdate(x.t)) : ""}</div></div><button class="btn3 open" type="button">ABRIR</button>${(nf || x.n) ? `<button class="btnbad del" type="button" aria-label="Eliminar registro">🗑</button>` : ""}</div>`;
+    return `<div class="list-item" data-k="${esc(x.k)}"><div class="grow"><b>${esc(x.k)}</b>${isNew?'<span class="tag t-new">NUEVO</span>':(nf?'<span class="tag t-upd">COMPLETADO</span>':'<span class="tag" style="background:var(--line);color:var(--muted)">SIN DATOS</span>')}${x.n?`<span class="tag t-ph">${x.n} 📷</span>`:""}${mini}<div class="muted">${nf} campo(s) · ${esc(who(x.by))} · ${x.t ? esc(fdate(x.t)) : ""}</div></div><button class="btn3 open" type="button">${PENCIL}EDITAR</button>${(nf || x.n) ? `<button class="btnbad del" type="button" aria-label="Eliminar registro">🗑</button>` : ""}</div>`;
   }).join("") + (items.length > 300 ? `<p class="muted">Mostrando 300 de ${items.length}. Usa el filtro.</p>` : "");
   box.querySelectorAll(".list-item").forEach(el => {
     el.querySelector(".open").onclick = () => { current = el.dataset.k; $("#q").value = current; showTab("buscar"); doSearch(current); openForm(current); };
@@ -1156,8 +1246,9 @@ function renderList(){
 }
 
 /* ================= Exportar ================= */
-function exportable(){ return [...RECS.values()].filter(r => Object.keys(r.vals||{}).length || !BASE.rows.has(r.lison)); }
+function exportable(){ return [...RECS.values()].filter(r => Object.keys(r.vals||{}).length || !BASE.rows.has(r.lison) || r.fotos_archivadas > 0); }
 function renderExport(){
+  if ($("#spaceStats")) renderSpace();
   const recs = exportable();
   const nuevos = recs.filter(r=>!BASE.rows.has(r.lison)).length;
   const upd = recs.filter(r=>BASE.rows.has(r.lison)).length;
@@ -1170,8 +1261,15 @@ async function renderExportList(){
   try{
     const list = (sbErr(await sb.storage.from(BUCKET).list("exportes", {limit:20, sortBy:{column:"created_at", order:"desc"}})) || []).filter(x=>/\.xlsx$/i.test(x.name));
     if (!list.length){ box.textContent = "Todavía no se ha generado ningún Excel."; return; }
-    box.innerHTML = list.map((x,i)=>`<div class="exp-item"><span>${esc(x.name)}</span><button class="btn2" data-i="${i}">Bajar</button></div>`).join("");
-    box.querySelectorAll("button").forEach(b => b.onclick = async () => {
+    box.innerHTML = list.map((x,i)=>`<div class="exp-item"><span>${esc(x.name)}${x.metadata && x.metadata.size ? ` <span class="muted" style="font-size:16px">(${mb(x.metadata.size)})</span>` : ""}</span><button class="btn2" data-i="${i}">Bajar</button><button class="btnbad" data-del="${i}" aria-label="Borrar de la nube">🗑</button></div>`).join("");
+    box.querySelectorAll("[data-del]").forEach(b => b.onclick = async () => {
+      const nm = list[+b.dataset.del].name;
+      const ok = await confirmBox({title:"BORRAR EXCEL", tone:"bad", icon:"!", wait:3, ok:"BORRAR",
+        body:`<p class="muted" style="margin:12px 0">Se borrará de la nube la copia <b>${esc(nm)}</b>. No afecta los registros: puedes generar el Excel otra vez cuando quieras.</p>`});
+      if (!ok) return;
+      try{ sbErr(await sb.storage.from(BUCKET).remove(["exportes/" + nm])); SFX.del(); renderExportList(); }catch(e){ alert(e.message); }
+    });
+    box.querySelectorAll("[data-i]").forEach(b => b.onclick = async () => {
       const nm = list[+b.dataset.i].name; b.disabled = true;
       try{ download(sbErr(await sb.storage.from(BUCKET).download("exportes/" + nm)), nm); } catch(e){ alert(e.message); }
       b.disabled = false;
@@ -1199,6 +1297,17 @@ function patchRow(rowAttrs, rowBody, r, set, tpl, fill, preferTpl){
   cells.sort((a,b)=>colNum(a.col)-colNum(b.col));
   return `<row${rowAttrs}>${cells.map(c=>c.xml).join("")}</row>`;
 }
+const OPC = "AI"; // columna OPERACION
+const sameVal = (a, b) => { if (a === true || a === false || b === true || b === false) return (a === true) === (b === true); if (isMissing(a) && isMissing(b)) return true; return String(a ?? "").trim() === String(b ?? "").trim(); };
+const widen = attrs => attrs.replace(/\sspans="(\d+):(\d+)"/, (m,a,b) => ` spans="${a}:${Math.max(+b, 35)}"`);
+function opText(rec){ const base = opText0(rec); return rec.fotos_archivadas > 0 ? `${base} | ${rec.fotos_archivadas} foto(s) descargada(s) y archivada(s) por ${who(rec.fotos_archivadas_por)} · ${fdt(rec.fotos_archivadas_en)}` : base; }
+function opText0(rec){
+  const created = `Creado por ${who(rec.creado_por)} · ${fdt(rec.creado)}`;
+  const edited = rec.actualizado && ((rec.actualizado_por && rec.actualizado_por !== rec.creado_por) || fdt(rec.actualizado) !== fdt(rec.creado));
+  if (!edited) return created;
+  if ((rec.actualizado_por || rec.creado_por) === rec.creado_por) return `${created} | Última modificación · ${fdt(rec.actualizado)}`;
+  return `Modificado por ${who(rec.actualizado_por)} · ${fdt(rec.actualizado)} | ${created}`;
+}
 async function buildXlsx(){
   const recs = exportable();
   const zip = await JSZip.loadAsync(BASE.buf, {createFolders:false});
@@ -1212,22 +1321,27 @@ async function buildXlsx(){
     for (const cm of p.body.matchAll(CELL_RE)){ const col = attr(cm[1],"r").replace(/\d+/g,""); st[col] = attr(cm[1],"s"); if (col==="W" && attr(cm[1],"t")==="b") okW = true; }
     if (okW && cols.every(c=>st[c]!=null)){ Object.assign(tpl, st); break; }
   }
+  tpl[OPC] = tpl.Y;
   const edits = new Map();
+  // Encabezado de la columna OPERACION (primera columna libre al final de la hoja)
+  { const p1 = rowsPos.get(1); const y1 = (p1.body.match(/<c r="Y1"[^>]*?\ss="(\d+)"/) || [])[1];
+    edits.set(1, patchRow(widen(p1.attrs), p1.body, 1, {[OPC]: "OPERACION"}, {[OPC]: y1 ?? tpl.Y})); }
   let next = BASE.lastRow;
   const newRecs = recs.filter(r=>!BASE.rows.has(r.lison)).sort((a,b)=>String(a.creado).localeCompare(String(b.creado)));
   for (const rec of recs){
     const b = BASE.rows.get(rec.lison); if (!b) continue;
-    const set = {}; for (const c in rec.vals) if (isMissing(b.vals[c]) || (rec.vals[c]===true && b.vals[c]!==true)) set[c] = rec.vals[c];
-    if (!Object.keys(set).length) continue;
-    const p = rowsPos.get(b.row); edits.set(b.row, patchRow(p.attrs, p.body, b.row, set, tpl));
+    const set = {}; for (const c in rec.vals) if (!sameVal(rec.vals[c], b.vals[c])) set[c] = rec.vals[c];
+    if (!Object.keys(set).length && !(rec.fotos_archivadas > 0)) continue;
+    set[OPC] = opText(rec);
+    const p = rowsPos.get(b.row); edits.set(b.row, patchRow(widen(p.attrs), p.body, b.row, set, tpl));
   }
   for (const rec of newRecs){
     const r = ++next; const id = /^\d+$/.test(rec.lison) && rec.lison.length < 15 ? Number(rec.lison) : rec.lison;
-    const set = Object.assign({B: id, U: "INDEPENDIENTE", W: false, X: false}, rec.vals);
+    const set = Object.assign({B: id, U: "INDEPENDIENTE", W: false, X: false}, rec.vals, {[OPC]: opText(rec)});
     const fill = Object.fromEntries(cols.map(c=>[c, tpl[c] ?? null]));
     const p = rowsPos.get(r);
-    if (p){ edits.set(r, patchRow(p.attrs.replace(/\sspans="[^"]*"/,' spans="2:25"'), p.body, r, set, tpl, fill, true)); }
-    else edits.set(r, {insert:true, xml: patchRow(` r="${r}" spans="2:25" x14ac:dyDescent="0.35"`, "", r, set, tpl, fill)});
+    if (p){ edits.set(r, patchRow(p.attrs.replace(/\sspans="[^"]*"/,' spans="2:35"'), p.body, r, set, tpl, fill, true)); }
+    else edits.set(r, {insert:true, xml: patchRow(` r="${r}" spans="2:35" x14ac:dyDescent="0.35"`, "", r, set, tpl, fill)});
   }
   const repl = [...edits.entries()].filter(([r,v])=>typeof v==="string").sort((a,b)=>b[0]-a[0]);
   for (const [r, nx] of repl){ const p = rowsPos.get(r); xml = xml.slice(0,p.start) + nx + xml.slice(p.end); }
@@ -1239,8 +1353,9 @@ async function buildXlsx(){
     if (pos < 0) pos = xml.indexOf("</sheetData>");
     xml = xml.slice(0,pos) + block + xml.slice(pos);
   }
+  xml = xml.replace(/<dimension ref="([A-Z]+)(\d+):([A-Z]+)(\d+)"/, (m,a,b,c,d)=>`<dimension ref="${a}${b}:${colNum(c) < colNum(OPC) ? OPC : c}${Math.max(+d,next)}"`);
+  if (!/<col min="35"/.test(xml)) xml = xml.replace("</cols>", '<col min="35" max="35" width="58" customWidth="1"/></cols>');
   if (next > BASE.lastRow){
-    xml = xml.replace(/<dimension ref="([A-Z]+)(\d+):([A-Z]+)(\d+)"/, (m,a,b,c,d)=>`<dimension ref="${a}${b}:${c}${Math.max(+d,next)}"`);
     if (BASE.tablePath){
       let t = await zip.file(BASE.tablePath).async("string");
       t = t.replace(/(<(?:table|autoFilter)\b[^>]*?\sref="[A-Z]+\d+:[A-Z]+)(\d+)"/g, (m,a)=>`${a}${next}"`);
@@ -1261,21 +1376,76 @@ $("#btnXlsx").onclick = async () => {
   } catch(e){ console.error(e); alert("No se pudo generar el Excel: " + e.message); }
   b.textContent = t; b.disabled = false;
 };
+async function makeZip(list, b){
+  const z = new JSZip(); const n = {}; let i = 0;
+  for (const p of list){
+    b.innerHTML = `<span class="spin"></span>Descargando ${++i}/${list.length}…`;
+    const blob = sbErr(await sb.storage.from(BUCKET).download(p.ruta));
+    n[p.lison] = (n[p.lison] || archived(p.lison)) + 1; const ext = (p.ruta.match(/\.(\w+)$/)||[,"jpg"])[1];
+    z.file(`${p.lison}/${p.lison}_${String(n[p.lison]).padStart(2,"0")}.${ext}`, blob);
+  }
+  b.innerHTML = '<span class="spin"></span>Comprimiendo…';
+  return await z.generateAsync({type:"blob", compression:"STORE"});
+}
+const allPhotos = () => { const all = []; PHOTOS.forEach(a=>all.push(...a)); return all.sort((x,y)=>String(x.creado).localeCompare(String(y.creado))); };
 $("#btnZip").onclick = async () => {
   const b = $("#btnZip"); b.disabled = true; const t = b.textContent;
-  try{
-    const all = []; PHOTOS.forEach(a=>all.push(...a)); all.sort((x,y)=>String(x.creado).localeCompare(String(y.creado)));
-    const z = new JSZip(); const n = {}; let i = 0;
-    for (const p of all){
-      b.innerHTML = `<span class="spin"></span>Descargando ${++i}/${all.length}…`;
-      const blob = sbErr(await sb.storage.from(BUCKET).download(p.ruta));
-      n[p.lison]=(n[p.lison]||0)+1; const ext = (p.ruta.match(/\.(\w+)$/)||[,"jpg"])[1];
-      z.file(`${p.lison}/${p.lison}_${String(n[p.lison]).padStart(2,"0")}.${ext}`, blob);
-    }
-    b.innerHTML = '<span class="spin"></span>Comprimiendo…';
-    download(await z.generateAsync({type:"blob", compression:"STORE"}), `Fotos_LISON_${stamp()}.zip`); SFX.save(); toast("ZIP generado ✓");
-  } catch(e){ console.error(e); alert("No se pudo generar el ZIP: " + e.message); }
+  try{ download(await makeZip(allPhotos(), b), `Fotos_LISON_${stamp()}.zip`); SFX.save(); toast("ZIP generado ✓"); }
+  catch(e){ console.error(e); alert("No se pudo generar el ZIP: " + e.message); }
   b.textContent = t; b.disabled = false;
+};
+const mb = bytes => (bytes / 1048576).toFixed(bytes < 10485760 ? 1 : 0) + " MB";
+const EST_FOTO = 450 * 1024; // tamaño típico de una foto ya comprimida por la app
+function cloudBytes(){ let s = 0, est = false; PHOTOS.forEach(a => a.forEach(p => { if (p.bytes) s += +p.bytes; else { s += EST_FOTO; est = true; } })); return {s, est}; }
+function renderSpace(){
+  const np = allPhotos().length; let na = 0; RECS.forEach(r => na += r.fotos_archivadas > 0 ? r.fotos_archivadas : 0);
+  const {s, est} = cloudBytes(); const pct = Math.min(100, s / (1024*1048576) * 100);
+  $("#spaceStats").innerHTML = `<div class="stat"><span>Fotos en la nube</span><b>${np}</b></div>
+    <div class="stat"><span>Espacio de fotos${est ? " (aprox.)" : ""}</span><b>${mb(s)}</b></div>
+    <div class="meter" style="margin-top:10px">${Array.from({length:20},(_,i)=>`<i class="${i < Math.round(pct/5) ? "f" : ""}" style="${i < Math.round(pct/5) ? `background:${pct > 80 ? "var(--bad)" : pct > 50 ? "var(--warn)" : "var(--ok)"}` : "background:#2a3a5c"}"></i>`).join("")}</div>
+    <div class="muted" style="font-size:17px">${pct.toFixed(1)}% de 1 GB (plan gratuito)</div>
+    <div class="stat"><span>Fotos ya archivadas (descargadas)</span><b>${na}</b></div>`;
+  $("#archNeedSql").classList.toggle("hidden", ARCH_OK);
+  $("#btnArchive").disabled = !ARCH_OK || !np;
+}
+$("#btnArchive").onclick = async () => {
+  const list = allPhotos(); if (!list.length) return;
+  const groups = {}; list.forEach(p => (groups[p.lison] = groups[p.lison] || []).push(p));
+  const nl = Object.keys(groups).length; const {s} = cloudBytes();
+  const go = await confirmBox({title:"ARCHIVAR FOTOS", tone:"save", icon:"📦", wait:0, ok:"1. DESCARGAR ZIP",
+    body:`<div class="modal-sec ok"><h4>PASO 1</h4><ul><li>Se descargará un ZIP con <b>${list.length} foto(s)</b> de <b>${nl} LISON</b> (~${mb(s)}).</li><li>Guárdalo en tu computadora o en la carpeta del equipo.</li></ul></div>
+      <div class="modal-sec bad"><h4>PASO 2</h4><ul><li>Después de confirmar, esas fotos se borran de la nube.</li><li>Los registros y datos se conservan, y cada LISON queda marcado como "fotos archivadas".</li></ul></div>`});
+  if (!go) return;
+  const b = $("#btnArchive"); const t0 = b.textContent; b.disabled = true;
+  let zipName;
+  try{ zipName = `Fotos_LISON_${stamp()}.zip`; download(await makeZip(list, b), zipName); SFX.save(); }
+  catch(e){ b.textContent = t0; b.disabled = false; SFX.error(); alert("No se pudo generar el ZIP: " + e.message); return; }
+  b.textContent = t0;
+  const ok = await confirmBox({title:"¿BORRAR DE LA NUBE?", tone:"bad", icon:"!", wait:3, ok:"ARCHIVAR",
+    body:`<p class="muted" style="margin:12px 0">Se descargó <b>${esc(zipName)}</b>. Revisa que se haya guardado completo antes de continuar.</p>
+      <label class="chk"><input type="checkbox" id="zipSaved"><span>Ya guardé el ZIP</span></label>
+      <div class="modal-sec bad"><h4>SE BORRA DE LA NUBE</h4><ul><li>${list.length} foto(s) · ~${esc(mb(s))}</li></ul></div>
+      <div class="modal-sec ok"><h4>SE CONSERVA</h4><ul><li>Todos los registros y sus datos</li><li>En cada LISON, la marca de cuántas fotos tuvo (✓ archivadas), a nombre de ${esc(who(ME.email))}</li></ul></div>`,
+    onOk: bx => { if (!bx.querySelector("#zipSaved").checked){ SFX.error(); toast("Marca la casilla cuando hayas guardado el ZIP"); return null; } return true; }});
+  if (!ok){ b.disabled = false; toast("No se borró nada de la nube"); return; }
+  let done = 0, fail = 0; const now = new Date().toISOString();
+  for (const [k, ps] of Object.entries(groups)){
+    b.innerHTML = `<span class="spin"></span>Archivando ${++done}/${nl}…`;
+    try{
+      await ensureRecord(k);
+      const cur = sbErr(await sb.from("registros").select("*").eq("lison", k).maybeSingle());
+      const total = ((cur && cur.fotos_archivadas) || 0) + ps.length;
+      sbErr(await sb.from("registros").update({fotos_archivadas: total, fotos_archivadas_en: now, fotos_archivadas_por: ME.email}).eq("lison", k));
+      RECS.set(k, normRec(Object.assign({}, cur || getRec(k), {fotos_archivadas: total, fotos_archivadas_en: now, fotos_archivadas_por: ME.email})));
+      const rutas = ps.map(p => p.ruta);
+      for (let i = 0; i < rutas.length; i += 500) sbErr(await sb.storage.from(BUCKET).remove(rutas.slice(i, i + 500)));
+      sbErr(await sb.from("fotos").delete().in("id", ps.map(p => p.id)));
+      ps.forEach(p => dropPhoto(p.id));
+    } catch(e){ console.error(k, e); fail++; }
+  }
+  b.textContent = t0; refreshBadge(); renderExport(); renderSpace();
+  if (fail){ SFX.error(); alert(`Se archivaron ${nl - fail} de ${nl} LISON. ${fail} tuvieron un error; sus fotos siguen en la nube, puedes intentarlo de nuevo.`); }
+  else { SFX.save(); toast(`✓ ${list.length} foto(s) archivadas · espacio liberado`); }
 };
 $("#baseFile").onchange = async e => {
   const f = e.target.files[0]; e.target.value = ""; if (!f) return;
@@ -1313,17 +1483,58 @@ $("#loginForm").onsubmit = async e => {
   SFX.found();
   start(r.data.user);
 };
+function renderAccount(){
+  if (!ME) return;
+  const mine = PROFILES.get(ME.email);
+  $("#myName").textContent = who(ME.email);
+  $("#whoami").textContent = (mine ? "Nombre definitivo ✓ · " : "") + "Conectado como " + ME.email;
+  const b = $("#btnName");
+  b.classList.toggle("hidden", !!mine);
+  b.disabled = !PROF_OK;
+  if (!PROF_OK) b.textContent = "NOMBRE NO DISPONIBLE (FALTA SCRIPT)";
+}
+async function changeName(){
+  if (!PROF_OK){ SFX.error(); alert("Para elegir nombre, primero ejecuta en Supabase el script supabase_perfiles.sql."); return; }
+  if (PROFILES.has(ME.email)){ toast("Tu nombre ya es definitivo"); return; }
+  const name = await confirmBox({title:"NOMBRE DE JUGADOR", tone:"save", icon:"✎", wait:0, ok:"SIGUIENTE",
+    body:`<p class="muted" style="margin:12px 0">Este nombre aparecerá en todo lo que registres, edites o elimines, y en la columna OPERACION del Excel. <b>Solo se puede elegir una vez.</b></p>
+      <div class="field"><label><span>Tu nombre (2 a 24 caracteres)</span></label><input id="nmInput" maxlength="24" autocomplete="off" value="${esc(who(ME.email))}"></div>`,
+    onOpen: b => setTimeout(() => { const i = b.querySelector("#nmInput"); i.focus(); i.select(); }, 120),
+    onOk: b => {
+      const v = b.querySelector("#nmInput").value.trim().replace(/\s+/g, " ");
+      if (v.length < 2 || v.length > 24){ SFX.error(); toast("Usa de 2 a 24 caracteres"); return null; }
+      if ([...PROFILES.values()].some(x => x.toLowerCase() === v.toLowerCase())){ SFX.error(); toast("Ese nombre ya lo usa otra persona"); return null; }
+      return v;
+    }});
+  if (!name) return;
+  const ok = await confirmBox({title:"¿CONFIRMAR NOMBRE?", tone:"save", icon:"★", wait:3, ok:"CONFIRMAR",
+    body:`<div class="player" style="margin-top:12px"><span>JUGADOR</span><b>${esc(name)}</b></div>
+      <div class="modal-sec bad"><h4>ATENCION</h4><ul><li>No podrás volver a cambiarlo.</li><li>Se mostrará a todo el equipo en tus registros y ediciones.</li></ul></div>`});
+  if (!ok) return;
+  const r = await sb.from("perfiles").insert({user_id: ME.id, email: ME.email, nombre: name});
+  if (r.error){
+    SFX.error();
+    const dup = r.error.code === "23505" || /duplicate|unique/i.test(r.error.message || "");
+    alert(dup ? "Ese nombre ya está en uso, o ya habías elegido tu nombre." : "No se pudo guardar el nombre: " + r.error.message);
+    await loadProfiles(); renderAccount(); return;
+  }
+  PROFILES.set(ME.email, name); SFX.save(); toast(`¡Hola, ${name}!`);
+  renderAccount(); refreshBadge(); if (current) doSearch(current, true);
+}
+$("#btnName").onclick = changeName;
 $("#btnLogout").onclick = async () => { await sb.auth.signOut(); location.reload(); };
 
 let started = false;
 async function start(user){
   if (started) return; started = true;
   ME = user; gate(null);
-  $("#whoami").textContent = "Conectado como " + user.email;
+  renderAccount();
   try{
     $("#baseInfo").textContent = "Descargando datos del equipo…";
-    await Promise.all([loadSharedBase(), loadShared()]);
-    showBase(); refreshBadge(); subscribeLive();
+    await Promise.all([loadSharedBase(), loadShared(), loadProfiles(), probeColumns()]);
+    showBase(); refreshBadge(); subscribeLive(); renderAccount();
+    // La primera vez, invitar a elegir nombre de jugador
+    if (PROF_OK && !PROFILES.has(ME.email) && !lsGet("nameAsked:" + ME.email)){ lsSet("nameAsked:" + ME.email, "1"); setTimeout(changeName, 900); }
     $("#q").disabled = false; $("#qbtn").disabled = false;
   } catch(e){
     console.error(e); started = false;
