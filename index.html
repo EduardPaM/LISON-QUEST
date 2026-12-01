@@ -357,8 +357,9 @@ input[type=checkbox]:disabled{opacity:.6}
   <!-- REGISTROS -->
   <section id="tab-registros" class="hidden">
     <div class="card">
-      <h2>Registros del equipo</h2>
-      <p class="muted" style="margin-top:0">Todo lo que captura cualquier usuario aparece aquí en vivo. Toca uno para verlo o editarlo.</p>
+      <h2 id="recTitle">Registros de hoy</h2>
+      <div class="grid2" style="margin-bottom:16px"><button type="button" class="btn" id="modeHoy">HOY</button><button type="button" class="btn3" id="modeTodos">TODOS</button></div>
+      <p class="muted" style="margin-top:0" id="recHint"></p>
       <input id="recFilter" placeholder="Filtrar por LISON o usuario" autocomplete="off" style="margin-bottom:6px">
       <div id="recList"></div>
     </div>
@@ -850,7 +851,7 @@ document.querySelectorAll("nav button").forEach(b => b.onclick = () => { SFX.tab
 function showTab(t){
   document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on", b.dataset.tab===t));
   ["buscar","registros","exportar"].forEach(x => $("#tab-"+x).classList.toggle("hidden", x!==t));
-  if (t==="registros") renderList();
+  if (t==="registros") setMode("hoy");
   if (t==="exportar"){ renderExport(); renderExportList(); }
   window.scrollTo(0,0);
 }
@@ -1224,20 +1225,45 @@ $("#viewer").onclick = () => $("#viewer").classList.remove("open");
 
 /* ================= Lista de registros ================= */
 function allKeys(){ return new Set([...RECS.keys(), ...PHOTOS.keys()]); }
-function refreshBadge(){ if (BASE) showBase(); const n = allKeys().size; const b=$("#recBadge"); b.textContent=n; b.classList.toggle("hidden", !n); }
+// La lista se "limpia" cada día: muestra solo lo capturado/editado hoy. Nada se borra.
+let LIST_MODE = "hoy";
+const dayKey = t => { const d = new Date(t); return `${d.getFullYear()}-${d.getMonth()+1}-${d.getDate()}`; };
+let TODAY = dayKey(Date.now());
+function lastAct(k){
+  const r = RECS.get(k); let t = r && r.actualizado ? new Date(r.actualizado).getTime() : 0;
+  for (const p of photosOf(k)){ const pt = new Date(p.creado).getTime(); if (pt > t) t = pt; }
+  return t || null;
+}
+const isToday = k => { const t = lastAct(k); return !!t && dayKey(t) === TODAY; };
+const todayKeys = () => [...allKeys()].filter(isToday);
+setInterval(() => { const d = dayKey(Date.now()); if (d !== TODAY){ TODAY = d; refreshBadge(); if (!$("#tab-registros").classList.contains("hidden")) renderList(); } }, 30000);
+function setMode(m){
+  LIST_MODE = m;
+  $("#modeHoy").className = m === "hoy" ? "btn" : "btn3"; $("#modeTodos").className = m === "todos" ? "btn" : "btn3";
+  renderList();
+}
+$("#modeHoy").onclick = () => setMode("hoy");
+$("#modeTodos").onclick = () => setMode("todos");
+function refreshBadge(){ if (BASE) showBase(); const n = todayKeys().length; const b=$("#recBadge"); b.textContent=n; b.classList.toggle("hidden", !n); }
 $("#recFilter").oninput = () => renderList();
 function renderList(){
   const f = norm($("#recFilter").value);
-  const items = [...allKeys()].map(k => ({k, r: RECS.get(k), n: photosOf(k).length}))
-    .map(x => ({...x, t: x.r ? x.r.actualizado : (photosOf(x.k).slice(-1)[0]||{}).creado, by: x.r ? (x.r.actualizado_por||x.r.creado_por) : (photosOf(x.k).slice(-1)[0]||{}).autor}))
-    .filter(x => !f || x.k.includes(f) || norm(x.by).includes(f))
-    .sort((a,b)=>String(b.t).localeCompare(String(a.t)));
+  const keys = LIST_MODE === "hoy" ? todayKeys() : [...allKeys()];
+  const total = allKeys().size;
+  $("#recTitle").textContent = LIST_MODE === "hoy" ? `Registros de hoy (${keys.length})` : `Todos los registros (${total})`;
+  $("#recHint").textContent = LIST_MODE === "hoy"
+    ? `Solo lo capturado o editado hoy. La lista se limpia sola cada día; los ${total} registros del equipo siguen guardados (toca TODOS para verlos).`
+    : "Todo lo que el equipo ha capturado. Toca uno para verlo o editarlo.";
+  const items = keys.map(k => ({k, r: RECS.get(k), n: photosOf(k).length}))
+    .map(x => ({...x, t: lastAct(x.k), by: x.r ? (x.r.actualizado_por||x.r.creado_por) : (photosOf(x.k).slice(-1)[0]||{}).autor}))
+    .filter(x => !f || x.k.includes(f) || norm(x.by).includes(f) || norm(who(x.by)).includes(f))
+    .sort((a,b)=>(b.t||0)-(a.t||0));
   const box = $("#recList");
-  if (!items.length){ box.innerHTML = `<p class="muted">${f ? "Sin coincidencias." : "Aún no hay registros. Busca un LISON para empezar."}</p>`; return; }
+  if (!items.length){ box.innerHTML = `<p class="muted">${f ? "Sin coincidencias." : (LIST_MODE === "hoy" ? "Hoy aún no hay registros. ¡A cazar empaques!" : "Aún no hay registros. Busca un LISON para empezar.")}</p>`; return; }
   box.innerHTML = items.slice(0, 300).map(x=>{
     const isNew = !BASE.rows.has(x.k); const nf = x.r ? Object.keys(x.r.vals||{}).length : 0;
     const nn = filled(Object.assign({}, (BASE.rows.get(x.k)||{}).vals, x.r ? x.r.vals : {}), x.k); const mini = `<div class="mini">${Array.from({length:TOTAL_REQ},(_,i)=>`<i class="${i<nn?"f":""}"></i>`).join("")}</div>`;
-    return `<div class="list-item" data-k="${esc(x.k)}"><div class="grow"><b>${esc(x.k)}</b>${isNew?'<span class="tag t-new">NUEVO</span>':(nf?'<span class="tag t-upd">COMPLETADO</span>':'<span class="tag" style="background:var(--line);color:var(--muted)">SIN DATOS</span>')}${x.n?`<span class="tag t-ph">${x.n} 📷</span>`:""}${mini}<div class="muted">${nf} campo(s) · ${esc(who(x.by))} · ${x.t ? esc(fdate(x.t)) : ""}</div></div><button class="btn3 open" type="button">${PENCIL}EDITAR</button>${(nf || x.n) ? `<button class="btnbad del" type="button" aria-label="Eliminar registro">🗑</button>` : ""}</div>`;
+    return `<div class="list-item" data-k="${esc(x.k)}"><div class="grow"><b>${esc(x.k)}</b>${isNew?'<span class="tag t-new">NUEVO</span>':(nf?'<span class="tag t-upd">COMPLETADO</span>':'<span class="tag" style="background:var(--line);color:var(--muted)">SIN DATOS</span>')}${x.n?`<span class="tag t-ph">${x.n} 📷</span>`:""}${mini}<div class="muted">${nf} campo(s) · ${esc(who(x.by))} · ${x.t ? esc(fdt(x.t)) : ""}</div></div><button class="btn3 open" type="button">${PENCIL}EDITAR</button>${(nf || x.n) ? `<button class="btnbad del" type="button" aria-label="Eliminar registro">🗑</button>` : ""}</div>`;
   }).join("") + (items.length > 300 ? `<p class="muted">Mostrando 300 de ${items.length}. Usa el filtro.</p>` : "");
   box.querySelectorAll(".list-item").forEach(el => {
     el.querySelector(".open").onclick = () => { current = el.dataset.k; $("#q").value = current; showTab("buscar"); doSearch(current); openForm(current); };
